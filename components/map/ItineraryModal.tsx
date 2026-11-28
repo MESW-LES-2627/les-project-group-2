@@ -22,8 +22,11 @@ interface ItineraryModalProps {
   pins: Pin[]
   itineraryDays: ItineraryDay[]
   isOrganizer?: boolean
+  isDayFiltered?: boolean
   onAssignPin?: (pinId: string, itineraryDayId: string | null) => void
   onSelectPin?: (pin: Pin) => void
+  onViewDaySpots?: (dayId: string) => void
+  onViewAllDays?: () => void
 }
 
 interface ItineraryPlaceCardProps {
@@ -121,8 +124,11 @@ export function ItineraryModal({
   pins,
   itineraryDays,
   isOrganizer = false,
+  isDayFiltered = false,
   onAssignPin,
   onSelectPin,
+  onViewDaySpots,
+  onViewAllDays,
 }: ItineraryModalProps) {
   const [draggedPinId, setDraggedPinId] = useState<string | null>(null)
   const [dragOverTarget, setDragOverTarget] = useState<string | null>(null)
@@ -269,6 +275,23 @@ export function ItineraryModal({
                 />
               ))}
             </div>
+
+            {onViewAllDays && (
+              <div className="border-t border-white/10 p-4">
+                <button
+                  type="button"
+                  data-testid="view-all-days-button"
+                  onClick={onViewAllDays}
+                  className={`w-full rounded-xl border px-4 py-2 text-xs font-semibold transition ${
+                    isDayFiltered
+                      ? 'border-blue-400/50 bg-blue-500/20 text-blue-200 hover:bg-blue-500/35 hover:text-white'
+                      : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  All days
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Right Area: Locked Trip Days */}
@@ -308,18 +331,30 @@ export function ItineraryModal({
                           : 'border-white/10 bg-slate-950/40'
                       }`}
                     >
-                      <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-                        <div>
-                          <p className="text-xs font-bold uppercase tracking-wider text-blue-300">
-                            Day {index + 1}
-                          </p>
-                          <p className="text-xs text-slate-400">
-                            {formatCalendarDate(day.day)}
-                          </p>
+                      <div className="border-b border-white/10 px-4 py-3">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-xs font-bold uppercase tracking-wider text-blue-300">
+                              Day {index + 1}
+                            </p>
+                            <p className="text-xs text-slate-400">
+                              {formatCalendarDate(day.day)}
+                            </p>
+                          </div>
+                          <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-300">
+                            {dayPins.length}
+                          </span>
                         </div>
-                        <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-300">
-                          {dayPins.length}
-                        </span>
+                        {onViewDaySpots && (
+                          <button
+                            type="button"
+                            data-testid={`view-day-spots-${day.id}`}
+                            onClick={() => onViewDaySpots(day.id)}
+                            className="mt-2.5 w-full rounded-lg border border-blue-400/30 bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-200 transition hover:bg-blue-500/30 hover:text-white"
+                          >
+                            View spots
+                          </button>
+                        )}
                       </div>
 
                       <div className="flex-1 space-y-2.5 overflow-y-auto p-3">

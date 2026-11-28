@@ -30,6 +30,7 @@ interface LeafletMapProps {
   layerId: string
   apiKey?: string
   flyToTarget: FlyToTarget | null
+  fitBoundsTarget?: Array<[number, number]> | null
   onMapClick: (lat: number, lng: number) => void
   onPinClick: (pin: Pin) => void
 }
@@ -114,6 +115,7 @@ export default function LeafletMap({
   layerId,
   apiKey,
   flyToTarget,
+  fitBoundsTarget = null,
   onMapClick,
   onPinClick,
 }: LeafletMapProps) {
@@ -228,6 +230,22 @@ export default function LeafletMap({
       easeLinearity: 0.25,
     })
   }, [flyToTarget])
+
+  // Adapt map zoom/bounds to fit a set of pins (e.g. when viewing a single itinerary day)
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (!map || !fitBoundsTarget || fitBoundsTarget.length === 0) return
+
+    if (fitBoundsTarget.length === 1) {
+      map.flyTo(fitBoundsTarget[0], 15, { duration: 1.2 })
+      return
+    }
+
+    map.fitBounds(L.latLngBounds(fitBoundsTarget), {
+      padding: [64, 64],
+      maxZoom: 15,
+    })
+  }, [fitBoundsTarget])
 
   return <div ref={mapContainerRef} className="w-full h-full min-h-screen bg-slate-900" />
 }
