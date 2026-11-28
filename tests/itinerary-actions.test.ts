@@ -179,6 +179,52 @@ describe('assignPinToItineraryDayAction', () => {
     expect(pinUpdateQuery.update).toHaveBeenCalledWith({ itinerary_day_id: 'day-1' })
   })
 
+  it('returns error when trip is not found or pin update fails', async () => {
+    const tripQuery = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+    }
+    vi.mocked(supabaseServer.createClient).mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: 'organizer-1' } },
+          error: null,
+        }),
+      },
+      from: vi.fn(() => tripQuery),
+    } as unknown as SupabaseClient)
+
+    const missingTrip = await assignPinToItineraryDayAction('trip-1', 'pin-1', null)
+    expect(missingTrip.error).toBe('Trip not found.')
+
+    const foundTripQuery = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({
+        data: { id: 'trip-1', organizer_id: 'organizer-1' },
+        error: null,
+      }),
+    }
+    const failingUpdateQuery = {
+      update: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      select: vi.fn().mockResolvedValue({ data: [], error: null }),
+    }
+    vi.mocked(supabaseServer.createClient).mockResolvedValue({
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: 'organizer-1' } },
+          error: null,
+        }),
+      },
+      from: vi.fn((table: string) => (table === 'trips' ? foundTripQuery : failingUpdateQuery)),
+    } as unknown as SupabaseClient)
+
+    const failedUpdate = await assignPinToItineraryDayAction('trip-1', 'pin-1', null)
+    expect(failedUpdate.error).toBe('Failed to update itinerary.')
+  })
+
   it('unassigns a confirmed pin when itineraryDayId is null', async () => {
     const tripQuery = {
       select: vi.fn().mockReturnThis(),

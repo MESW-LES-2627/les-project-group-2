@@ -46,6 +46,42 @@ export async function getTripItineraryDays(tripId: string): Promise<ItineraryDay
   }
 }
 
+type SupabaseClient = Awaited<ReturnType<typeof createClient>>
+
+async function verifyOrganizer(
+  supabase: SupabaseClient,
+  tripId: string,
+  userId: string
+): Promise<string | null> {
+  const { data: trip, error: tripError } = await supabase
+    .from('trips')
+    .select('id, organizer_id')
+    .eq('id', tripId)
+    .maybeSingle()
+
+  if (tripError || !trip) return 'Trip not found.'
+  if (trip.organizer_id !== userId) return 'Only the trip organizer can update the itinerary.'
+  return null
+}
+
+async function verifyItineraryDay(
+  supabase: SupabaseClient,
+  tripId: string,
+  itineraryDayId: string | null
+): Promise<string | null> {
+  if (itineraryDayId === null) return null
+
+  const { data: dayRow, error: dayError } = await supabase
+    .from('trip_itinerary_days')
+    .select('id')
+    .eq('id', itineraryDayId)
+    .eq('trip_id', tripId)
+    .maybeSingle()
+
+  if (dayError || !dayRow) return 'Itinerary day not found for this trip.'
+  return null
+}
+
 /**
  * @brief Assigns a confirmed pin to a locked itinerary day, or moves it back to Unassigned (null).
  * Only the trip organizer is authorized to perform this operation.
@@ -73,32 +109,11 @@ export async function assignPinToItineraryDayAction(
     return { error: 'Authentication required.' }
   }
 
-  const { data: trip, error: tripError } = await supabase
-    .from('trips')
-    .select('id, organizer_id')
-    .eq('id', tripId)
-    .maybeSingle()
+  const organizerError = await verifyOrganizer(supabase, tripId, user.id)
+  if (organizerError) return { error: organizerError }
 
-  if (tripError || !trip) {
-    return { error: 'Trip not found.' }
-  }
-
-  if (trip.organizer_id !== user.id) {
-    return { error: 'Only the trip organizer can update the itinerary.' }
-  }
-
-  if (itineraryDayId !== null) {
-    const { data: dayRow, error: dayError } = await supabase
-      .from('trip_itinerary_days')
-      .select('id')
-      .eq('id', itineraryDayId)
-      .eq('trip_id', tripId)
-      .maybeSingle()
-
-    if (dayError || !dayRow) {
-      return { error: 'Itinerary day not found for this trip.' }
-    }
-  }
+  const dayError = await verifyItineraryDay(supabase, tripId, itineraryDayId)
+  if (dayError) return { error: dayError }
 
   const { data, error } = await supabase
     .from('pins')

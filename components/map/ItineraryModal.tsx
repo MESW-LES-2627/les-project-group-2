@@ -91,6 +91,27 @@ function ItineraryPlaceCard({
   )
 }
 
+function partitionConfirmedPins(pins: Pin[], itineraryDays: ItineraryDay[]) {
+  const confirmedPins = pins.filter((pin) => Boolean(pin.isConfirmed))
+  const validDayIds = new Set(itineraryDays.map((day) => day.id))
+
+  const unassignedPins = confirmedPins.filter(
+    (pin) => !pin.itineraryDayId || !validDayIds.has(pin.itineraryDayId)
+  )
+
+  const pinsByDay = new Map<string, Pin[]>()
+  for (const day of itineraryDays) {
+    pinsByDay.set(day.id, [])
+  }
+  for (const pin of confirmedPins) {
+    if (pin.itineraryDayId && pinsByDay.has(pin.itineraryDayId)) {
+      pinsByDay.get(pin.itineraryDayId)!.push(pin)
+    }
+  }
+
+  return { confirmedPins, validDayIds, unassignedPins, pinsByDay }
+}
+
 /**
  * @brief Large centered modal displaying Unassigned confirmed places on the left and locked itinerary day columns on the right.
  */
@@ -108,22 +129,10 @@ export function ItineraryModal({
 
   if (!isOpen) return null
 
-  const confirmedPins = pins.filter((pin) => Boolean(pin.isConfirmed))
-  const validDayIds = new Set(itineraryDays.map((day) => day.id))
-
-  const unassignedPins = confirmedPins.filter(
-    (pin) => !pin.itineraryDayId || !validDayIds.has(pin.itineraryDayId)
+  const { confirmedPins, validDayIds, unassignedPins, pinsByDay } = partitionConfirmedPins(
+    pins,
+    itineraryDays
   )
-
-  const pinsByDay = new Map<string, Pin[]>()
-  for (const day of itineraryDays) {
-    pinsByDay.set(day.id, [])
-  }
-  for (const pin of confirmedPins) {
-    if (pin.itineraryDayId && pinsByDay.has(pin.itineraryDayId)) {
-      pinsByDay.get(pin.itineraryDayId)!.push(pin)
-    }
-  }
 
   const handleDragStart = (e: React.DragEvent<HTMLDivElement>, pinId: string) => {
     if (!isOrganizer) {

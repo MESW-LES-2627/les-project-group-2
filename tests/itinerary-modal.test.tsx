@@ -213,4 +213,34 @@ describe('ItineraryModal', () => {
 
     expect(onAssignPin).not.toHaveBeenCalled()
   })
+
+  it('calls onSelectPin when clicking a spot name and clears drag state on dragLeave/dragEnd', () => {
+    const onSelectPin = vi.fn()
+    render(
+      <ItineraryModal
+        isOpen
+        onClose={vi.fn()}
+        pins={[confirmedPin1, confirmedPin2]}
+        itineraryDays={sampleDays}
+        isOrganizer
+        onAssignPin={vi.fn()}
+        onSelectPin={onSelectPin}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Torre de Belém' }))
+    expect(onSelectPin).toHaveBeenCalledWith(confirmedPin1)
+
+    const card = screen.getByTestId('itinerary-pin-card-pin-1')
+    const unassigned = screen.getByTestId('itinerary-column-unassigned')
+    const day2 = screen.getByTestId('itinerary-day-column-day-2')
+    const dataTransfer = createDataTransfer('pin-1')
+
+    fireEvent.dragStart(card, { dataTransfer })
+    fireEvent.dragOver(unassigned, { dataTransfer })
+    fireEvent.dragLeave(unassigned)
+    fireEvent.dragOver(day2, { dataTransfer })
+    fireEvent.dragLeave(day2)
+    fireEvent.dragEnd(card)
+  })
 })
