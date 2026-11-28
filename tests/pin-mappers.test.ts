@@ -84,6 +84,7 @@ describe('pin-mappers', () => {
         },
       ],
       isConfirmed: true,
+      itineraryDayId: null,
     })
   })
 

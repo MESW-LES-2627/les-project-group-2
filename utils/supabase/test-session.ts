@@ -56,6 +56,7 @@ export interface PlanitTestSession {
     proposed_by: string
     created_at?: string | null
     is_confirmed?: boolean | null
+    itinerary_day_id?: string | null
   }>
   expenses?: Array<{
     id: string
@@ -426,6 +427,7 @@ function handleRpcUnlockTripDates(session: PlanitTestSession, syncCookie: () => 
     trip.locked_start_date = null
     trip.locked_end_date = null
     session.itineraryDays = []
+    session.pins = (session.pins ?? []).map((pin) => ({ ...pin, itinerary_day_id: null }))
     syncCookie()
   }
   return { data: null, error: null }

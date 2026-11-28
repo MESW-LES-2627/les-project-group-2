@@ -40,15 +40,6 @@ type TripData = {
     locked_end_date?: string | null
 }
 
-const sections = [
-    {
-        title: 'Itinerary',
-        description: 'Build your plans and organize activities.',
-        icon: '🧭',
-        status: 'Coming soon',
-    },
-]
-
 function getOrganizerName(members: TripMember[]) {
     return (
         members.find((member) => member.role === 'organizer')?.display_name ??
@@ -365,17 +356,17 @@ function TripMembersSection({
 function TripSectionsList({ tripId }: { tripId: string }) {
     return (
         <section className="mt-10">
-            <div className="mb-6">
+            <div className="mb-6 text-center">
                 <h2 className="text-xl font-bold text-gray-900">Plan your trip</h2>
                 <p className="mt-1 text-sm text-gray-500">
                     Everything you need to organize your adventure.
                 </p>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex justify-center">
                 <Link
                     href={`/trips/${tripId}/map`}
-                    className="group flex items-center gap-5 rounded-2xl border border-blue-100 bg-blue-50/60 p-6 transition hover:-translate-y-1 hover:border-blue-200 hover:bg-blue-50 hover:shadow-md"
+                    className="group flex w-full max-w-md items-center gap-5 rounded-2xl border border-blue-100 bg-blue-50/60 p-6 transition hover:-translate-y-1 hover:border-blue-200 hover:bg-blue-50 hover:shadow-md"
                 >
                     <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm">
                         🗺️
@@ -392,32 +383,6 @@ function TripSectionsList({ tripId }: { tripId: string }) {
                         →
                     </span>
                 </Link>
-
-                {sections.map((section) => (
-                    <div
-                        key={section.title}
-                        className="flex items-center gap-5 rounded-2xl border border-gray-100 bg-white p-6 transition hover:-translate-y-1 hover:border-gray-200 hover:shadow-md"
-                    >
-                        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gray-50 text-2xl">
-                            {section.icon}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="font-semibold text-gray-900">
-                                    {section.title}
-                                </h3>
-                                <span className="rounded-full bg-gray-100 px-2 py-1 text-[10px] font-medium text-gray-500">
-                                    {section.status}
-                                </span>
-                            </div>
-
-                            <p className="mt-1 text-sm leading-relaxed text-gray-500">
-                                {section.description}
-                            </p>
-                        </div>
-                    </div>
-                ))}
             </div>
         </section>
     )

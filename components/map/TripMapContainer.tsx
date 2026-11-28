@@ -8,19 +8,21 @@
 
 import { useState, useCallback } from 'react'
 import dynamic from 'next/dynamic'
-import { Compass, LogOut, MapPin, CheckCircle2 } from 'lucide-react'
+import { Compass, LogOut, MapPin, CheckCircle2, CalendarDays } from 'lucide-react'
 import { logout } from '@/app/entry/actions/auth'
 import { SearchBar } from './SearchBar'
 import { TripsCard } from './TripsCard'
 import { ConfirmedSpotsCard } from './ConfirmedSpotsCard'
+import { ItineraryModal } from './ItineraryModal'
 import { EditPinModal } from './EditPinModal'
 import { NewPinModal, type NewPinDraft } from './NewPinModal'
 import { CategoryLegend } from './CategoryLegend'
 import type { UserMemberTrip } from '@/app/trips/actions/get-member-trips'
-import { Pin, PinCategory, PlaceSearchResult } from '@/types/map'
+import { ItineraryDay, Pin, PinCategory, PlaceSearchResult } from '@/types/map'
 import { PinVoteCard } from './PinVoteCard'
 import { ProfileCard } from '@/components/profile'
 import { confirmPinAction, revertPinAction } from '@/app/trips/actions/pin-confirmation'
+import { assignPinToItineraryDayAction } from '@/app/trips/actions/itinerary'
 import { createPinAction } from '@/app/trips/actions/create-pin'
 import { togglePinVoteAction } from '@/app/trips/actions/vote-pin'
 import { updatePinAction, deletePinAction } from '@/app/trips/actions/manage-pins'
@@ -45,6 +47,7 @@ interface TripMapContainerProps {
   cartoApiKey?: string
   initialTrips?: UserMemberTrip[]
   initialPins?: Pin[]
+  initialItineraryDays?: ItineraryDay[]
   isOrganizer?: boolean
 }
 
@@ -54,6 +57,8 @@ interface MapHeaderProps {
   isConfirmedSpotsOpen: boolean
   onToggleConfirmedSpots: () => void
   confirmedCount: number
+  isItineraryOpen: boolean
+  onToggleItinerary: () => void
   onSelectPlace: (place: PlaceSearchResult) => void
   displayName?: string
   avatarUrl?: string | null
@@ -67,6 +72,8 @@ function MapHeader({
   isConfirmedSpotsOpen,
   onToggleConfirmedSpots,
   confirmedCount,
+  isItineraryOpen,
+  onToggleItinerary,
   onSelectPlace,
   displayName,
   avatarUrl,
@@ -114,6 +121,23 @@ function MapHeader({
         >
           <CheckCircle2 className="h-3.5 w-3.5 text-amber-400" />
           <span>Confirmed ({confirmedCount})</span>
+        </button>
+
+        {/* Button to open trip itinerary modal */}
+        <button
+          type="button"
+          data-testid="toggle-itinerary-button"
+          onClick={onToggleItinerary}
+          aria-expanded={isItineraryOpen}
+          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border text-xs font-semibold shadow-lg backdrop-blur-md transition-colors ${
+            isItineraryOpen
+              ? 'bg-blue-600 border-blue-400 text-white'
+              : 'bg-slate-900/85 hover:bg-slate-800 border-white/10 text-blue-300'
+          }`}
+          title="Trip Itineraries"
+        >
+          <CalendarDays className="h-3.5 w-3.5 text-blue-400" />
+          <span>Itineraries</span>
         </button>
       </div>
 
@@ -255,6 +279,7 @@ export function TripMapContainer({
   cartoApiKey,
   initialTrips,
   initialPins = [],
+  initialItineraryDays = [],
   isOrganizer = false,
 }: TripMapContainerProps) {
   const [pins, setPins] = useState<Pin[]>(initialPins)
@@ -264,6 +289,7 @@ export function TripMapContainer({
   const [flyToTarget, setFlyToTarget] = useState<{ lat: number; lng: number; zoom?: number } | null>(null)
   const [isTripsCardOpen, setIsTripsCardOpen] = useState(false)
   const [isConfirmedSpotsOpen, setIsConfirmedSpotsOpen] = useState(false)
+  const [isItineraryOpen, setIsItineraryOpen] = useState(false)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [updatedUsername, setUpdatedUsername] = useState<string | null>(null)
   const [updatedAvatarUrl, setUpdatedAvatarUrl] = useState<string | null | undefined>(undefined)
@@ -397,14 +423,17 @@ export function TripMapContainer({
    */
   const handleConfirmToggle = useCallback(
     (updatedPin: Pin) => {
-      const previousPin = pins.find((p) => p.id === updatedPin.id)
-      setPins((prev) => prev.map((p) => (p.id === updatedPin.id ? updatedPin : p)))
-      setSelectedPin(updatedPin)
+      const normalizedPin = updatedPin.isConfirmed
+        ? updatedPin
+        : { ...updatedPin, itineraryDayId: null }
+      const previousPin = pins.find((p) => p.id === normalizedPin.id)
+      setPins((prev) => prev.map((p) => (p.id === normalizedPin.id ? normalizedPin : p)))
+      setSelectedPin(normalizedPin)
 
       if (!shouldPersist) return
 
-      const action = updatedPin.isConfirmed ? confirmPinAction : revertPinAction
-      void action(updatedPin.tripId, updatedPin.id)
+      const action = normalizedPin.isConfirmed ? confirmPinAction : revertPinAction
+      void action(normalizedPin.tripId, normalizedPin.id)
         .then((result) => {
           if (!result.error) return
           setPersistenceError(result.error)
@@ -417,6 +446,36 @@ export function TripMapContainer({
         })
     },
     [pins, restorePin, shouldPersist]
+  )
+
+  /**
+   * @brief Assigns a confirmed pin to a locked itinerary day (or null for Unassigned).
+   */
+  const handleAssignPinToItineraryDay = useCallback(
+    (pinId: string, itineraryDayId: string | null) => {
+      if (!isOrganizer) return
+      const previousPin = pins.find((p) => p.id === pinId)
+      if (!previousPin || !previousPin.isConfirmed) return
+
+      const updatedPin: Pin = { ...previousPin, itineraryDayId }
+      setPins((prev) => prev.map((p) => (p.id === pinId ? updatedPin : p)))
+      setSelectedPin((prev) => (prev?.id === pinId ? updatedPin : prev))
+
+      if (!shouldPersist) return
+
+      void assignPinToItineraryDayAction(tripId, pinId, itineraryDayId)
+        .then((result) => {
+          if (!result.error) return
+          setPersistenceError(result.error)
+          restorePin(previousPin)
+        })
+        .catch((error) => {
+          console.error('Failed to persist itinerary assignment:', error)
+          setPersistenceError('Failed to update the itinerary.')
+          restorePin(previousPin)
+        })
+    },
+    [isOrganizer, pins, restorePin, shouldPersist, tripId]
   )
 
   /**
@@ -512,6 +571,8 @@ export function TripMapContainer({
         isConfirmedSpotsOpen={isConfirmedSpotsOpen}
         onToggleConfirmedSpots={() => setIsConfirmedSpotsOpen((prev) => !prev)}
         confirmedCount={confirmedPins.length}
+        isItineraryOpen={isItineraryOpen}
+        onToggleItinerary={() => setIsItineraryOpen((prev) => !prev)}
         onSelectPlace={handleSelectPlace}
         displayName={displayName}
         avatarUrl={avatarUrl}
@@ -539,6 +600,20 @@ export function TripMapContainer({
         isOrganizer={isOrganizer}
         onSelectPin={handleSelectConfirmedPin}
         onRevertPin={handleRevertPin}
+      />
+
+      {/* Centered Trip Itinerary Modal */}
+      <ItineraryModal
+        isOpen={isItineraryOpen}
+        onClose={() => setIsItineraryOpen(false)}
+        pins={pins}
+        itineraryDays={initialItineraryDays}
+        isOrganizer={isOrganizer}
+        onAssignPin={handleAssignPinToItineraryDay}
+        onSelectPin={(pin) => {
+          setIsItineraryOpen(false)
+          handleSelectConfirmedPin(pin)
+        }}
       />
 
       {/* Center Profile Modal Component */}

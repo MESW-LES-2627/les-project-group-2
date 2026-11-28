@@ -139,7 +139,10 @@ describe('Pin Confirmation Server Actions', () => {
     it('reverts the pin when caller is organizer', async () => {
       const res = await revertPinAction('trip-1', 'pin-1')
       expect(res).toEqual({ success: true })
-      expect(mockPinsQuery.update).toHaveBeenCalledWith({ is_confirmed: false })
+      expect(mockPinsQuery.update).toHaveBeenCalledWith({
+        is_confirmed: false,
+        itinerary_day_id: null,
+      })
       expect(cache.revalidatePath).toHaveBeenCalledWith('/trips/trip-1/map')
     })
 
