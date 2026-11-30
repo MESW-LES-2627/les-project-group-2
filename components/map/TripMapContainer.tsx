@@ -291,6 +291,7 @@ export function TripMapContainer({
     initialPins.length > 0 ? initialPins.map((p) => [p.lat, p.lng]) : null
   )
   const [activeItineraryDayId, setActiveItineraryDayId] = useState<string | null>(null)
+  const [selectedCategories, setSelectedCategories] = useState<PinCategory[]>([])
   const [isTripsCardOpen, setIsTripsCardOpen] = useState(false)
   const [isConfirmedSpotsOpen, setIsConfirmedSpotsOpen] = useState(false)
   const [isItineraryOpen, setIsItineraryOpen] = useState(false)
@@ -312,10 +313,19 @@ export function TripMapContainer({
   const confirmedPins = pins.filter((p) => Boolean(p.isConfirmed))
   const visibleMapPins = useMemo(
     () =>
-      activeItineraryDayId
-        ? pins.filter((p) => p.isConfirmed && p.itineraryDayId === activeItineraryDayId)
-        : pins,
-    [activeItineraryDayId, pins]
+      pins.filter((pin) => {
+        if (
+          activeItineraryDayId &&
+          (!pin.isConfirmed || pin.itineraryDayId !== activeItineraryDayId)
+        ) {
+          return false
+        }
+        if (selectedCategories.length > 0 && !selectedCategories.includes(pin.category)) {
+          return false
+        }
+        return true
+      }),
+    [activeItineraryDayId, pins, selectedCategories]
   )
 
   /**
@@ -366,6 +376,11 @@ export function TripMapContainer({
         const createdPin = result.pin
         setPins((prev) => [...prev, createdPin])
         setSelectedPin(createdPin)
+        setSelectedCategories((prev) =>
+          prev.length > 0 && !prev.includes(createdPin.category)
+            ? [...prev, createdPin.category]
+            : prev
+        )
         return
       }
 
@@ -384,6 +399,11 @@ export function TripMapContainer({
       }
       setPins((prev) => [...prev, newPin])
       setSelectedPin(newPin)
+      setSelectedCategories((prev) =>
+        prev.length > 0 && !prev.includes(newPin.category)
+          ? [...prev, newPin.category]
+          : prev
+      )
     },
     [activeItineraryDayId, currentUserEmail, pendingPin, shouldPersist, tripId]
   )
@@ -507,26 +527,57 @@ export function TripMapContainer({
   const handleViewDaySpots = useCallback(
     (dayId: string) => {
       const dayPins = pins.filter((p) => p.isConfirmed && p.itineraryDayId === dayId)
+      const matchingPins =
+        selectedCategories.length > 0
+          ? dayPins.filter((p) => selectedCategories.includes(p.category))
+          : dayPins
       setActiveItineraryDayId(dayId)
       setSelectedPin(null)
       setIsItineraryOpen(false)
-      if (dayPins.length > 0) {
-        setFitBoundsTarget(dayPins.map((p) => [p.lat, p.lng]))
+      const boundsPins = matchingPins.length > 0 ? matchingPins : dayPins
+      if (boundsPins.length > 0) {
+        setFitBoundsTarget(boundsPins.map((p) => [p.lat, p.lng]))
       }
     },
-    [pins]
+    [pins, selectedCategories]
   )
 
   /**
-   * @brief Clears any active itinerary day filter so all pins are visible on the map again.
+   * @brief Clears any active itinerary day filter so all pins matching the category filter are visible again.
    */
   const handleViewAllDays = useCallback(() => {
+    const matchingPins =
+      selectedCategories.length > 0
+        ? pins.filter((p) => selectedCategories.includes(p.category))
+        : pins
     setActiveItineraryDayId(null)
     setIsItineraryOpen(false)
-    if (pins.length > 0) {
-      setFitBoundsTarget(pins.map((p) => [p.lat, p.lng]))
+    if (matchingPins.length > 0) {
+      setFitBoundsTarget(matchingPins.map((p) => [p.lat, p.lng]))
     }
-  }, [pins])
+  }, [pins, selectedCategories])
+
+  /**
+   * @brief Toggles a category in the active map category filter.
+   */
+  const handleToggleCategory = useCallback((category: PinCategory) => {
+    setSelectedCategories((prev) => {
+      const next = prev.includes(category)
+        ? prev.filter((item) => item !== category)
+        : [...prev, category]
+      setSelectedPin((current) =>
+        current && next.length > 0 && !next.includes(current.category) ? null : current
+      )
+      return next
+    })
+  }, [])
+
+  /**
+   * @brief Clears all active category filters so every category is shown on the map.
+   */
+  const handleClearCategories = useCallback(() => {
+    setSelectedCategories([])
+  }, [])
 
   /**
    * @brief Reverts a confirmed spot back to proposed state.
@@ -702,8 +753,12 @@ export function TripMapContainer({
         />
       )}
 
-      {/* Legend explaining each pin category */}
-      <CategoryLegend />
+      {/* Legend and category filter controls */}
+      <CategoryLegend
+        selectedCategories={selectedCategories}
+        onToggleCategory={handleToggleCategory}
+        onClearCategories={handleClearCategories}
+      />
 
       {/* New Pin Modal Dialog: the category is mandatory */}
       {pendingPin && (
