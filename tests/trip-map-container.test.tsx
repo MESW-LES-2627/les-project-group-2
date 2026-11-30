@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react'
 import { TripMapContainer } from '@/components/map/TripMapContainer'
 import { Pin, PlaceSearchResult } from '@/types/map'
 import { addVoteToPin } from '@/services/pin-votes'
@@ -200,5 +200,71 @@ describe('TripMapContainer Unit Tests', () => {
     expect(pin.votes?.length).toBe(1)
     const duplicate = addVoteToPin(pin, { email: 'friend1@planit.app' })
     expect(duplicate.votes?.length).toBe(1)
+  })
+
+  it('opens ConfirmedSpotsCard and ItineraryModal and handles pin selection, revert, and day assignment', async () => {
+    const confirmedPin: Pin = {
+      ...testPins[0],
+      id: 'pin-confirmed',
+      name: 'Belém Tower',
+      isConfirmed: true,
+      itineraryDayId: null,
+    }
+    const days = [
+      { id: 'day-1', day: '2028-09-01' },
+      { id: 'day-2', day: '2028-09-02' },
+    ]
+
+    render(
+      <TripMapContainer
+        tripId="demo-trip"
+        isOrganizer
+        currentUserEmail="pedro@planit.app"
+        initialPins={[confirmedPin]}
+        initialItineraryDays={days}
+      />
+    )
+
+    // Toggle ConfirmedSpotsCard, select pin, and revert
+    fireEvent.click(screen.getByTestId('toggle-confirmed-spots-button'))
+    expect(screen.getByTestId('confirmed-spots-card')).toBeDefined()
+    fireEvent.click(screen.getByTestId('confirmed-spot-name-pin-confirmed'))
+    expect(capturedMapProps?.flyToTarget).toEqual({
+      lat: confirmedPin.lat,
+      lng: confirmedPin.lng,
+      zoom: 15,
+    })
+
+    // Open ItineraryModal and assign pin to day-1
+    fireEvent.click(screen.getByTestId('toggle-itinerary-button'))
+    expect(screen.getByTestId('itinerary-modal')).toBeDefined()
+
+    const card = screen.getByTestId('itinerary-pin-card-pin-confirmed')
+    const day1 = screen.getByTestId('itinerary-day-column-day-1')
+    const dataTransfer = {
+      data: {} as Record<string, string>,
+      setData(k: string, v: string) { this.data[k] = v },
+      getData(k: string) { return this.data[k] ?? '' },
+      effectAllowed: 'move',
+      dropEffect: 'move',
+    }
+    fireEvent.dragStart(card, { dataTransfer })
+    fireEvent.dragOver(day1, { dataTransfer })
+    fireEvent.drop(day1, { dataTransfer })
+
+    expect(day1.textContent).toContain('Belém Tower')
+
+    // Click pin inside ItineraryModal to fly to it and close modal
+    fireEvent.click(within(day1).getByRole('button', { name: 'Belém Tower' }))
+    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+
+    // Reopen and close via close button
+    fireEvent.click(screen.getByTestId('toggle-itinerary-button'))
+    fireEvent.click(screen.getByTestId('close-itinerary-modal'))
+    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+
+    // Revert pin from ConfirmedSpotsCard
+    fireEvent.click(screen.getByTestId('revert-pin-from-list-pin-confirmed'))
+    expect(screen.getByTestId('toggle-confirmed-spots-button').textContent).toContain('Confirmed (0)')
   })
 })

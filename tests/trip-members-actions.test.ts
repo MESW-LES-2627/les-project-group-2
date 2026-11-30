@@ -261,5 +261,99 @@ describe('Trip member actions', () => {
             await expect(promoteToOrganizer('', 'member-2')).rejects.toThrow('tripId is required.')
             await expect(promoteToOrganizer('trip-1', '')).rejects.toThrow('memberId is required.')
         })
+
+        it('handles trip and membership lookup errors when promoting', async () => {
+            tripQuery.maybeSingle.mockResolvedValueOnce({
+                data: null,
+                error: {message: 'Trip query failed'},
+            })
+            await expect(promoteToOrganizer('trip-1', 'member-2')).rejects.toThrow(
+                'Could not check trip permissions: Trip query failed'
+            )
+
+            membershipQuery.maybeSingle.mockResolvedValueOnce({
+                data: null,
+                error: {message: 'Member query failed'},
+            })
+            await expect(promoteToOrganizer('trip-1', 'member-2')).rejects.toThrow(
+                'Could not check trip member: Member query failed'
+            )
+        })
+    })
+
+    describe('error and auth edge cases', () => {
+        it('redirects to /entry when user is not authenticated', async () => {
+            getUser.mockResolvedValueOnce({data: {user: null}, error: null})
+            const formData = new FormData()
+            formData.set('tripId', 'trip-1')
+            await expect(leaveTrip(formData)).rejects.toThrow('NEXT_REDIRECT')
+            expect(navigation.redirect).toHaveBeenCalledWith('/entry')
+        })
+
+        it('handles removeTripMember error branches', async () => {
+            tripQuery.maybeSingle.mockResolvedValueOnce({
+                data: null,
+                error: {message: 'DB error'},
+            })
+            const selfForm = new FormData()
+            selfForm.set('tripId', 'trip-1')
+            selfForm.set('memberId', 'user-1')
+            await expect(removeTripMember(selfForm)).rejects.toThrow(
+                'Could not check trip permissions: DB error'
+            )
+
+            await expect(removeTripMember(selfForm)).rejects.toThrow(
+                'The organizer cannot remove themselves from the trip.'
+            )
+
+            const memberForm = new FormData()
+            memberForm.set('tripId', 'trip-1')
+            memberForm.set('memberId', 'member-2')
+
+            membershipQuery.maybeSingle.mockResolvedValueOnce({
+                data: null,
+                error: {message: 'Member lookup failed'},
+            })
+            await expect(removeTripMember(memberForm)).rejects.toThrow(
+                'Could not check trip member: Member lookup failed'
+            )
+
+            membershipQuery.maybeSingle.mockResolvedValueOnce({
+                data: null,
+                error: null,
+            })
+            await expect(removeTripMember(memberForm)).rejects.toThrow('Trip member not found.')
+
+            membershipQuery.maybeSingle
+                .mockResolvedValueOnce({data: {role: 'member'}, error: null})
+                .mockResolvedValueOnce({data: null, error: {message: 'Delete failed'}})
+            await expect(removeTripMember(memberForm)).rejects.toThrow(
+                'Could not remove trip member: Delete failed'
+            )
+        })
+
+        it('handles leaveTrip error branches', async () => {
+            const formData = new FormData()
+            formData.set('tripId', 'trip-1')
+
+            membershipQuery.maybeSingle.mockResolvedValueOnce({
+                data: null,
+                error: {message: 'Membership error'},
+            })
+            await expect(leaveTrip(formData)).rejects.toThrow(
+                'Could not check trip membership: Membership error'
+            )
+
+            membershipQuery.maybeSingle.mockResolvedValueOnce({
+                data: null,
+                error: null,
+            })
+            await expect(leaveTrip(formData)).rejects.toThrow('You are not a member of this trip.')
+
+            membershipQuery.maybeSingle
+                .mockResolvedValueOnce({data: {role: 'member'}, error: null})
+                .mockResolvedValueOnce({data: null, error: {message: 'Leave failed'}})
+            await expect(leaveTrip(formData)).rejects.toThrow('Could not leave trip: Leave failed')
+        })
     })
 })

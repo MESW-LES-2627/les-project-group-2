@@ -30,6 +30,7 @@ export interface PinRow {
   proposed_by: string
   created_at?: string | null
   is_confirmed?: boolean | null
+  itinerary_day_id?: string | null
   pin_votes?: PinVoteRow[] | null
 }
 
@@ -90,6 +91,7 @@ export function mapPinRow(row: PinRow): Pin {
     createdAt: row.created_at ?? '',
     votes: (row.pin_votes ?? []).map(mapPinVoteRow),
     isConfirmed: Boolean(row.is_confirmed),
+    itineraryDayId: row.itinerary_day_id ?? null,
   }
 }
 

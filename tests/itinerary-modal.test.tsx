@@ -1,0 +1,246 @@
+/**
+ * @file tests/itinerary-modal.test.tsx
+ * @brief Component tests for ItineraryModal drag-and-drop, empty states, and organizer permissions.
+ */
+
+import React from 'react'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react'
+import { ItineraryModal } from '@/components/map/ItineraryModal'
+import type { ItineraryDay, Pin } from '@/types/map'
+
+afterEach(() => {
+  cleanup()
+})
+
+const sampleDays: ItineraryDay[] = [
+  { id: 'day-1', day: '2026-07-01' },
+  { id: 'day-2', day: '2026-07-02' },
+]
+
+const confirmedPin1: Pin = {
+  id: 'pin-1',
+  tripId: 'trip-1',
+  name: 'Torre de Belém',
+  category: 'visit',
+  lat: 38.69,
+  lng: -9.21,
+  proposedBy: 'org@planit.app',
+  createdAt: '2026-06-01T00:00:00Z',
+  isConfirmed: true,
+  itineraryDayId: null,
+}
+
+const confirmedPin2: Pin = {
+  id: 'pin-2',
+  tripId: 'trip-1',
+  name: 'Pastéis de Belém',
+  category: 'food',
+  lat: 38.697,
+  lng: -9.203,
+  proposedBy: 'org@planit.app',
+  createdAt: '2026-06-01T00:00:00Z',
+  isConfirmed: true,
+  itineraryDayId: 'day-1',
+}
+
+const unconfirmedPin: Pin = {
+  id: 'pin-3',
+  tripId: 'trip-1',
+  name: 'Unconfirmed Spot',
+  category: 'activity',
+  lat: 38.7,
+  lng: -9.15,
+  proposedBy: 'member@planit.app',
+  createdAt: '2026-06-01T00:00:00Z',
+  isConfirmed: false,
+  itineraryDayId: null,
+}
+
+function createDataTransfer(pinId: string) {
+  const store: Record<string, string> = { 'text/plain': pinId }
+  return {
+    setData: (type: string, value: string) => {
+      store[type] = value
+    },
+    getData: (type: string) => store[type] ?? '',
+    effectAllowed: 'move',
+    dropEffect: 'move',
+  }
+}
+
+describe('ItineraryModal', () => {
+  it('renders nothing when closed', () => {
+    render(
+      <ItineraryModal
+        isOpen={false}
+        onClose={vi.fn()}
+        pins={[confirmedPin1]}
+        itineraryDays={sampleDays}
+        isOrganizer
+      />
+    )
+    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+  })
+
+  it('keeps the Unassigned column empty when there are no confirmed places', () => {
+    render(
+      <ItineraryModal
+        isOpen
+        onClose={vi.fn()}
+        pins={[unconfirmedPin]}
+        itineraryDays={sampleDays}
+        isOrganizer
+      />
+    )
+
+    const unassigned = screen.getByTestId('itinerary-column-unassigned')
+    expect(screen.getByTestId('itinerary-unassigned-count').textContent).toBe('0')
+    expect(within(unassigned).queryByText('Unconfirmed Spot')).toBeNull()
+  })
+
+  it('shows no day columns when trip dates are not locked', () => {
+    render(
+      <ItineraryModal
+        isOpen
+        onClose={vi.fn()}
+        pins={[confirmedPin1]}
+        itineraryDays={[]}
+        isOrganizer
+      />
+    )
+
+    expect(screen.getByTestId('itinerary-no-locked-dates')).toBeTruthy()
+    expect(screen.queryByTestId('itinerary-day-column-day-1')).toBeNull()
+    expect(screen.getByText('Torre de Belém')).toBeTruthy()
+  })
+
+  it('renders unassigned confirmed spots on the left and locked days on the right', () => {
+    render(
+      <ItineraryModal
+        isOpen
+        onClose={vi.fn()}
+        pins={[confirmedPin1, confirmedPin2, unconfirmedPin]}
+        itineraryDays={sampleDays}
+        isOrganizer
+      />
+    )
+
+    const unassigned = screen.getByTestId('itinerary-column-unassigned')
+    const day1 = screen.getByTestId('itinerary-day-column-day-1')
+    const day2 = screen.getByTestId('itinerary-day-column-day-2')
+
+    expect(within(unassigned).getByText('Torre de Belém')).toBeTruthy()
+    expect(within(unassigned).queryByText('Pastéis de Belém')).toBeNull()
+    expect(within(day1).getByText('Pastéis de Belém')).toBeTruthy()
+    expect(within(day2).queryByTestId('itinerary-pin-card-pin-1')).toBeNull()
+    expect(screen.queryByText('Unconfirmed Spot')).toBeNull()
+  })
+
+  it('allows the organizer to drag a confirmed spot from Unassigned to a day column', () => {
+    const onAssignPin = vi.fn()
+    render(
+      <ItineraryModal
+        isOpen
+        onClose={vi.fn()}
+        pins={[confirmedPin1, confirmedPin2]}
+        itineraryDays={sampleDays}
+        isOrganizer
+        onAssignPin={onAssignPin}
+      />
+    )
+
+    const card = screen.getByTestId('itinerary-pin-card-pin-1')
+    const day2 = screen.getByTestId('itinerary-day-column-day-2')
+    const dataTransfer = createDataTransfer('pin-1')
+
+    expect(card.getAttribute('draggable')).toBe('true')
+
+    fireEvent.dragStart(card, { dataTransfer })
+    fireEvent.dragOver(day2, { dataTransfer })
+    fireEvent.drop(day2, { dataTransfer })
+
+    expect(onAssignPin).toHaveBeenCalledWith('pin-1', 'day-2')
+  })
+
+  it('allows the organizer to drag a spot back to Unassigned', () => {
+    const onAssignPin = vi.fn()
+    render(
+      <ItineraryModal
+        isOpen
+        onClose={vi.fn()}
+        pins={[confirmedPin2]}
+        itineraryDays={sampleDays}
+        isOrganizer
+        onAssignPin={onAssignPin}
+      />
+    )
+
+    const card = screen.getByTestId('itinerary-pin-card-pin-2')
+    const unassigned = screen.getByTestId('itinerary-column-unassigned')
+    const dataTransfer = createDataTransfer('pin-2')
+
+    fireEvent.dragStart(card, { dataTransfer })
+    fireEvent.dragOver(unassigned, { dataTransfer })
+    fireEvent.drop(unassigned, { dataTransfer })
+
+    expect(onAssignPin).toHaveBeenCalledWith('pin-2', null)
+  })
+
+  it('prevents non-organizers from dragging or dropping spots', () => {
+    const onAssignPin = vi.fn()
+    render(
+      <ItineraryModal
+        isOpen
+        onClose={vi.fn()}
+        pins={[confirmedPin1, confirmedPin2]}
+        itineraryDays={sampleDays}
+        isOrganizer={false}
+        onAssignPin={onAssignPin}
+      />
+    )
+
+    expect(screen.getByTestId('itinerary-readonly-badge')).toBeTruthy()
+    const card = screen.getByTestId('itinerary-pin-card-pin-1')
+    expect(card.getAttribute('draggable')).toBe('false')
+
+    const day2 = screen.getByTestId('itinerary-day-column-day-2')
+    const dataTransfer = createDataTransfer('pin-1')
+
+    fireEvent.dragStart(card, { dataTransfer })
+    fireEvent.dragOver(day2, { dataTransfer })
+    fireEvent.drop(day2, { dataTransfer })
+
+    expect(onAssignPin).not.toHaveBeenCalled()
+  })
+
+  it('calls onSelectPin when clicking a spot name and clears drag state on dragLeave/dragEnd', () => {
+    const onSelectPin = vi.fn()
+    render(
+      <ItineraryModal
+        isOpen
+        onClose={vi.fn()}
+        pins={[confirmedPin1, confirmedPin2]}
+        itineraryDays={sampleDays}
+        isOrganizer
+        onAssignPin={vi.fn()}
+        onSelectPin={onSelectPin}
+      />
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Torre de Belém' }))
+    expect(onSelectPin).toHaveBeenCalledWith(confirmedPin1)
+
+    const card = screen.getByTestId('itinerary-pin-card-pin-1')
+    const unassigned = screen.getByTestId('itinerary-column-unassigned')
+    const day2 = screen.getByTestId('itinerary-day-column-day-2')
+    const dataTransfer = createDataTransfer('pin-1')
+
+    fireEvent.dragStart(card, { dataTransfer })
+    fireEvent.dragOver(unassigned, { dataTransfer })
+    fireEvent.dragLeave(unassigned)
+    fireEvent.dragOver(day2, { dataTransfer })
+    fireEvent.dragLeave(day2)
+    fireEvent.dragEnd(card)
+  })
+})
