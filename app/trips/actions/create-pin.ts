@@ -17,6 +17,8 @@ export interface CreatePinInput {
   category: PinCategory
   lat: number
   lng: number
+  isConfirmed?: boolean
+  itineraryDayId?: string | null
 }
 
 export interface CreatePinResult {
@@ -48,6 +50,12 @@ function buildPinInsertPayload(tripId: string, input: CreatePinInput, userEmail:
     lat: input.lat,
     lng: input.lng,
     proposed_by: userEmail,
+    ...(input.itineraryDayId
+      ? {
+          itinerary_day_id: input.itineraryDayId,
+          is_confirmed: input.isConfirmed ?? true,
+        }
+      : {}),
   }
 }
 

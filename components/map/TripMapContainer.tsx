@@ -6,7 +6,7 @@
  * @brief Simplified full-screen Carto Leaflet map with search bar, user profile badge, in-place pin voting, pin editing/deletion, confirmed spots, and sign out.
  */
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import dynamic from 'next/dynamic'
 import { Compass, LogOut, MapPin, CheckCircle2, CalendarDays } from 'lucide-react'
 import { logout } from '@/app/entry/actions/auth'
@@ -287,6 +287,10 @@ export function TripMapContainer({
   const [editingPin, setEditingPin] = useState<Pin | null>(null)
   const [pendingPin, setPendingPin] = useState<NewPinDraft | null>(null)
   const [flyToTarget, setFlyToTarget] = useState<{ lat: number; lng: number; zoom?: number } | null>(null)
+  const [fitBoundsTarget, setFitBoundsTarget] = useState<Array<[number, number]> | null>(() =>
+    initialPins.length > 0 ? initialPins.map((p) => [p.lat, p.lng]) : null
+  )
+  const [activeItineraryDayId, setActiveItineraryDayId] = useState<string | null>(null)
   const [isTripsCardOpen, setIsTripsCardOpen] = useState(false)
   const [isConfirmedSpotsOpen, setIsConfirmedSpotsOpen] = useState(false)
   const [isItineraryOpen, setIsItineraryOpen] = useState(false)
@@ -306,6 +310,13 @@ export function TripMapContainer({
     currentUserAvatar
   )
   const confirmedPins = pins.filter((p) => Boolean(p.isConfirmed))
+  const visibleMapPins = useMemo(
+    () =>
+      activeItineraryDayId
+        ? pins.filter((p) => p.isConfirmed && p.itineraryDayId === activeItineraryDayId)
+        : pins,
+    [activeItineraryDayId, pins]
+  )
 
   /**
    * @brief Handles selecting a place from the search bar: flies to it and asks for its category.
@@ -342,6 +353,9 @@ export function TripMapContainer({
           category,
           lat: draft.lat,
           lng: draft.lng,
+          ...(activeItineraryDayId
+            ? { isConfirmed: true, itineraryDayId: activeItineraryDayId }
+            : {}),
         })
 
         if (result.error || !result.pin) {
@@ -365,12 +379,13 @@ export function TripMapContainer({
         proposedBy: currentUserEmail || 'You',
         createdAt: new Date().toISOString(),
         votes: [],
-        isConfirmed: false,
+        isConfirmed: Boolean(activeItineraryDayId),
+        itineraryDayId: activeItineraryDayId ?? null,
       }
       setPins((prev) => [...prev, newPin])
       setSelectedPin(newPin)
     },
-    [currentUserEmail, pendingPin, shouldPersist, tripId]
+    [activeItineraryDayId, currentUserEmail, pendingPin, shouldPersist, tripId]
   )
 
   /**
@@ -485,6 +500,33 @@ export function TripMapContainer({
     setSelectedPin(pin)
     setFlyToTarget({ lat: pin.lat, lng: pin.lng, zoom: 15 })
   }, [])
+
+  /**
+   * @brief Filters the map to show only the confirmed spots for a specific itinerary day and adapts zoom.
+   */
+  const handleViewDaySpots = useCallback(
+    (dayId: string) => {
+      const dayPins = pins.filter((p) => p.isConfirmed && p.itineraryDayId === dayId)
+      setActiveItineraryDayId(dayId)
+      setSelectedPin(null)
+      setIsItineraryOpen(false)
+      if (dayPins.length > 0) {
+        setFitBoundsTarget(dayPins.map((p) => [p.lat, p.lng]))
+      }
+    },
+    [pins]
+  )
+
+  /**
+   * @brief Clears any active itinerary day filter so all pins are visible on the map again.
+   */
+  const handleViewAllDays = useCallback(() => {
+    setActiveItineraryDayId(null)
+    setIsItineraryOpen(false)
+    if (pins.length > 0) {
+      setFitBoundsTarget(pins.map((p) => [p.lat, p.lng]))
+    }
+  }, [pins])
 
   /**
    * @brief Reverts a confirmed spot back to proposed state.
@@ -609,7 +651,10 @@ export function TripMapContainer({
         pins={pins}
         itineraryDays={initialItineraryDays}
         isOrganizer={isOrganizer}
+        isDayFiltered={activeItineraryDayId !== null}
         onAssignPin={handleAssignPinToItineraryDay}
+        onViewDaySpots={handleViewDaySpots}
+        onViewAllDays={handleViewAllDays}
         onSelectPin={(pin) => {
           setIsItineraryOpen(false)
           handleSelectConfirmedPin(pin)
@@ -633,10 +678,11 @@ export function TripMapContainer({
 
       {/* Full-screen Leaflet Map */}
       <DynamicLeafletMap
-        pins={pins}
+        pins={visibleMapPins}
         layerId="voyager"
         apiKey={cartoApiKey || process.env.NEXT_PUBLIC_CARTO_API_KEY}
         flyToTarget={flyToTarget}
+        fitBoundsTarget={fitBoundsTarget}
         onMapClick={handleMapClick}
         onPinClick={handlePinClick}
       />
