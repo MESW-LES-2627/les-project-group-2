@@ -55,7 +55,8 @@ test.describe('US-3.7: Search Place by Name', () => {
 
     const search = page.getByPlaceholder('Search places across the map...')
     await search.fill('Porto')
-    await page.locator('ul li button').first().click()
+    await page.getByRole('button', { name: /Porto, Portugal/ }).click()
+    await expect(page.getByTestId('new-pin-modal')).toBeVisible()
     await createPinWithCategory(page, 'Visit')
 
     await expect(page.getByTestId('pin-vote-card')).toBeVisible()
