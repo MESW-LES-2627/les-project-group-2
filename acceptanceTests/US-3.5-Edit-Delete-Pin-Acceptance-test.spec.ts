@@ -83,7 +83,7 @@ test.describe('US-3.5: Edit/Delete Own Pin Proposal', () => {
     await page.goto('/trips/trip-305/map')
     await expect(page.locator('.leaflet-container')).toBeVisible()
 
-    await page.getByTitle('★ Confirmed Monastery (Confirmed)').click({ force: true })
+    await page.getByTitle('★ Confirmed Monastery (Confirmed)').click()
     await expect(page.getByTestId('pin-confirmed-badge')).toBeVisible()
     await expect(page.getByTestId('edit-pin-button')).toHaveCount(0)
     await expect(page.getByTestId('delete-pin-button')).toHaveCount(0)
@@ -93,7 +93,7 @@ test.describe('US-3.5: Edit/Delete Own Pin Proposal', () => {
     await page.goto('/trips/trip-305/map')
     await expect(page.locator('.leaflet-container')).toBeVisible()
 
-    await page.getByTitle('★ Confirmed Monastery (Confirmed)').click({ force: true })
+    await page.getByTitle('★ Confirmed Monastery (Confirmed)').click()
     await expect(page.getByTestId('edit-pin-button')).toBeVisible()
     await expect(page.getByTestId('delete-pin-button')).toBeVisible()
   })
