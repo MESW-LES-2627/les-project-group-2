@@ -11,10 +11,13 @@ import {InviteSettings} from './invite-settings'
 import {DateWindows} from './date-windows'
 import {AvailabilityCalendar} from './availability-calendar'
 import {LockDates} from './lock-dates'
+import {Expenses} from './expenses'
+import {Balances} from './balances'
 import {PromoteToOrganizerButton} from './promote-member-button'
 import type {DateWindow} from '@/utils/date-windows'
 import {buildAvailabilityCalendar, type AvailabilityRow} from '@/utils/availability'
 import {groupAvailableByDay} from '@/utils/best-dates'
+import {mapExpenseRows, type Expense, type ExpenseRow} from '@/utils/expenses'
 
 type TripWorkspacePageProps = {
     params: Promise<{ id: string }>
@@ -37,21 +40,6 @@ type TripData = {
     locked_start_date?: string | null
     locked_end_date?: string | null
 }
-
-const sections = [
-    {
-        title: 'Itinerary',
-        description: 'Build your plans and organize activities.',
-        icon: '🧭',
-        status: 'Coming soon',
-    },
-    {
-        title: 'Expenses',
-        description: 'Keep track of costs and shared expenses.',
-        icon: '💳',
-        status: 'Coming soon',
-    },
-]
 
 function getOrganizerName(members: TripMember[]) {
     return (
@@ -369,17 +357,17 @@ function TripMembersSection({
 function TripSectionsList({ tripId }: { tripId: string }) {
     return (
         <section className="mt-10">
-            <div className="mb-6">
+            <div className="mb-6 text-center">
                 <h2 className="text-xl font-bold text-gray-900">Plan your trip</h2>
                 <p className="mt-1 text-sm text-gray-500">
                     Everything you need to organize your adventure.
                 </p>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex justify-center">
                 <Link
                     href={`/trips/${tripId}/map`}
-                    className="group flex items-center gap-5 rounded-2xl border border-blue-100 bg-blue-50/60 p-6 transition hover:-translate-y-1 hover:border-blue-200 hover:bg-blue-50 hover:shadow-md"
+                    className="group flex w-full max-w-md items-center gap-5 rounded-2xl border border-blue-100 bg-blue-50/60 p-6 transition hover:-translate-y-1 hover:border-blue-200 hover:bg-blue-50 hover:shadow-md"
                 >
                     <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm">
                         🗺️
@@ -396,32 +384,6 @@ function TripSectionsList({ tripId }: { tripId: string }) {
                         →
                     </span>
                 </Link>
-
-                {sections.map((section) => (
-                    <div
-                        key={section.title}
-                        className="flex items-center gap-5 rounded-2xl border border-gray-100 bg-white p-6 transition hover:-translate-y-1 hover:border-gray-200 hover:shadow-md"
-                    >
-                        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gray-50 text-2xl">
-                            {section.icon}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="font-semibold text-gray-900">
-                                    {section.title}
-                                </h3>
-                                <span className="rounded-full bg-gray-100 px-2 py-1 text-[10px] font-medium text-gray-500">
-                                    {section.status}
-                                </span>
-                            </div>
-
-                            <p className="mt-1 text-sm leading-relaxed text-gray-500">
-                                {section.description}
-                            </p>
-                        </div>
-                    </div>
-                ))}
             </div>
         </section>
     )
@@ -460,6 +422,37 @@ function TripDangerZone({ tripId, isOrganizer }: { tripId: string; isOrganizer: 
     )
 }
 
+async function loadSharedData(
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    tripId: string
+): Promise<
+    | { errorView: React.ReactNode }
+    | { availabilityRows: AvailabilityRow[]; expenses: Expense[] }
+> {
+    const { rows: availabilityRows, error: availabilityError } = await fetchAvailabilityRows(supabase, tripId)
+
+    if (availabilityError) {
+        console.error('Error fetching availability:', availabilityError)
+        return { errorView: <WorkspaceErrorView title="Could not load availability" message={availabilityError.message} /> }
+    }
+
+    const { data: expenseRows, error: expensesError } = await supabase
+        .from('trip_expenses')
+        .select('id, description, amount_cents, paid_by, created_at, trip_expense_participants(user_id, share_cents)')
+        .eq('trip_id', tripId)
+        .order('created_at', { ascending: false })
+
+    if (expensesError) {
+        console.error('Error fetching expenses:', expensesError)
+        return { errorView: <WorkspaceErrorView title="Could not load expenses" message={expensesError.message} /> }
+    }
+
+    return {
+        availabilityRows,
+        expenses: mapExpenseRows((expenseRows ?? []) as ExpenseRow[]),
+    }
+}
+
 async function loadWorkspaceData(
     supabase: Awaited<ReturnType<typeof createClient>>,
     tripId: string
@@ -471,6 +464,7 @@ async function loadWorkspaceData(
           dateWindows: DateWindow[]
           itineraryDays: Array<{ day: string }>
           availabilityRows: AvailabilityRow[]
+          expenses: Expense[]
       }
 > {
     const { data: trip, error } = await supabase
@@ -520,19 +514,16 @@ async function loadWorkspaceData(
         return { errorView: <WorkspaceErrorView title="Could not load trip dates" message={itineraryDaysError.message} /> }
     }
 
-    const { rows: availabilityRows, error: availabilityError } = await fetchAvailabilityRows(supabase, tripId)
-
-    if (availabilityError) {
-        console.error('Error fetching availability:', availabilityError)
-        return { errorView: <WorkspaceErrorView title="Could not load availability" message={availabilityError.message} /> }
-    }
+    const sharedData = await loadSharedData(supabase, tripId)
+    if ('errorView' in sharedData) { return sharedData }
 
     return {
         trip: trip as TripData,
         members: (members ?? []) as TripMember[],
         dateWindows: (dateWindows ?? []) as DateWindow[],
         itineraryDays: (itineraryDays ?? []) as Array<{ day: string }>,
-        availabilityRows,
+        availabilityRows: sharedData.availabilityRows,
+        expenses: sharedData.expenses,
     }
 }
 
@@ -543,6 +534,7 @@ interface TripWorkspaceBodyProps {
     dateWindows: DateWindow[]
     itineraryDays: Array<{ day: string }>
     availabilityRows: AvailabilityRow[]
+    expenses: Expense[]
     currentUserId: string
 }
 
@@ -553,6 +545,7 @@ function TripWorkspaceBody({
     dateWindows,
     itineraryDays,
     availabilityRows,
+    expenses,
     currentUserId,
 }: TripWorkspaceBodyProps) {
     const isOrganizer = trip.organizer_id === currentUserId
@@ -621,6 +614,20 @@ function TripWorkspaceBody({
                 />
             )}
 
+            <Expenses
+                tripId={tripId}
+                members={tripMembers.map(({ user_id, display_name }) => ({ user_id, display_name }))}
+                expenses={expenses}
+                currentUserId={currentUserId}
+                isOrganizer={isOrganizer}
+            />
+
+            <Balances
+                members={tripMembers.map(({ user_id, display_name }) => ({ user_id, display_name }))}
+                expenses={expenses}
+                currentUserId={currentUserId}
+            />
+
             <TripSectionsList tripId={tripId} />
 
             <TripDangerZone tripId={tripId} isOrganizer={isOrganizer} />
@@ -655,6 +662,7 @@ async function TripWorkspaceContent({params}: TripWorkspacePageProps) {
                 dateWindows={load.dateWindows}
                 itineraryDays={load.itineraryDays}
                 availabilityRows={load.availabilityRows}
+                expenses={load.expenses}
                 currentUserId={user.id}
             />
         </main>

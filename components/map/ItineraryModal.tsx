@@ -1,0 +1,383 @@
+'use client'
+
+/**
+ * @file components/map/ItineraryModal.tsx
+ * @brief Centered modal for viewing and organizing confirmed trip spots into locked itinerary days.
+ */
+
+import React, { useState } from 'react'
+import {
+  Pin,
+  ItineraryDay,
+  getCategoryLabel,
+  getCategoryColor,
+  getCategoryIcon,
+} from '@/types/map'
+import { formatCalendarDate } from '@/utils/date-formatter'
+import { CalendarDays, GripVertical, Lock, X } from 'lucide-react'
+
+interface ItineraryModalProps {
+  isOpen: boolean
+  onClose: () => void
+  pins: Pin[]
+  itineraryDays: ItineraryDay[]
+  isOrganizer?: boolean
+  isDayFiltered?: boolean
+  onAssignPin?: (pinId: string, itineraryDayId: string | null) => void
+  onSelectPin?: (pin: Pin) => void
+  onViewDaySpots?: (dayId: string) => void
+  onViewAllDays?: () => void
+}
+
+interface ItineraryPlaceCardProps {
+  pin: Pin
+  isOrganizer: boolean
+  isDragging: boolean
+  onDragStart: (e: React.DragEvent<HTMLDivElement>, pinId: string) => void
+  onDragEnd: () => void
+  onSelectPin?: (pin: Pin) => void
+}
+
+function ItineraryPlaceCard({
+  pin,
+  isOrganizer,
+  isDragging,
+  onDragStart,
+  onDragEnd,
+  onSelectPin,
+}: ItineraryPlaceCardProps) {
+  const categoryColor = getCategoryColor(pin.category)
+
+  return (
+    <div
+      data-testid={`itinerary-pin-card-${pin.id}`}
+      draggable={isOrganizer}
+      onDragStart={(e) => onDragStart(e, pin.id)}
+      onDragEnd={onDragEnd}
+      className={`group rounded-xl border border-white/10 bg-slate-800/80 p-3 transition-all ${
+        isOrganizer ? 'cursor-grab active:cursor-grabbing hover:border-blue-400/40 hover:bg-slate-800' : ''
+      } ${isDragging ? 'opacity-50 ring-2 ring-blue-400' : ''}`}
+    >
+      <div className="flex items-start gap-2">
+        {isOrganizer && (
+          <GripVertical
+            aria-hidden="true"
+            className="mt-0.5 h-4 w-4 shrink-0 text-slate-500 group-hover:text-slate-300"
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 mb-1">
+            <span
+              aria-hidden="true"
+              className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px]"
+              style={{ backgroundColor: categoryColor }}
+            >
+              {getCategoryIcon(pin.category)}
+            </span>
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              {getCategoryLabel(pin.category)}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onSelectPin?.(pin)}
+            className="text-left text-sm font-semibold text-white hover:text-blue-300 transition truncate block w-full"
+          >
+            {pin.name}
+          </button>
+          {pin.description && (
+            <p className="mt-1 text-xs text-slate-400 line-clamp-2">{pin.description}</p>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function partitionConfirmedPins(pins: Pin[], itineraryDays: ItineraryDay[]) {
+  const confirmedPins = pins.filter((pin) => Boolean(pin.isConfirmed))
+  const validDayIds = new Set(itineraryDays.map((day) => day.id))
+
+  const unassignedPins = confirmedPins.filter(
+    (pin) => !pin.itineraryDayId || !validDayIds.has(pin.itineraryDayId)
+  )
+
+  const pinsByDay = new Map<string, Pin[]>()
+  for (const day of itineraryDays) {
+    pinsByDay.set(day.id, [])
+  }
+  for (const pin of confirmedPins) {
+    if (pin.itineraryDayId && pinsByDay.has(pin.itineraryDayId)) {
+      pinsByDay.get(pin.itineraryDayId)!.push(pin)
+    }
+  }
+
+  return { confirmedPins, validDayIds, unassignedPins, pinsByDay }
+}
+
+/**
+ * @brief Large centered modal displaying Unassigned confirmed places on the left and locked itinerary day columns on the right.
+ */
+export function ItineraryModal({
+  isOpen,
+  onClose,
+  pins,
+  itineraryDays,
+  isOrganizer = false,
+  isDayFiltered = false,
+  onAssignPin,
+  onSelectPin,
+  onViewDaySpots,
+  onViewAllDays,
+}: ItineraryModalProps) {
+  const [draggedPinId, setDraggedPinId] = useState<string | null>(null)
+  const [dragOverTarget, setDragOverTarget] = useState<string | null>(null)
+
+  if (!isOpen) return null
+
+  const { confirmedPins, validDayIds, unassignedPins, pinsByDay } = partitionConfirmedPins(
+    pins,
+    itineraryDays
+  )
+
+  const handleDragStart = (e: React.DragEvent<HTMLDivElement>, pinId: string) => {
+    if (!isOrganizer) {
+      e.preventDefault()
+      return
+    }
+    e.dataTransfer.setData('text/plain', pinId)
+    e.dataTransfer.effectAllowed = 'move'
+    setDraggedPinId(pinId)
+  }
+
+  const handleDragEnd = () => {
+    setDraggedPinId(null)
+    setDragOverTarget(null)
+  }
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>, targetKey: string) => {
+    if (!isOrganizer || itineraryDays.length === 0) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    if (dragOverTarget !== targetKey) {
+      setDragOverTarget(targetKey)
+    }
+  }
+
+  const handleDragLeave = (targetKey: string) => {
+    if (dragOverTarget === targetKey) {
+      setDragOverTarget(null)
+    }
+  }
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>, targetDayId: string | null) => {
+    e.preventDefault()
+    setDragOverTarget(null)
+    if (!isOrganizer || itineraryDays.length === 0) return
+
+    const pinId = e.dataTransfer.getData('text/plain') || draggedPinId
+    setDraggedPinId(null)
+    if (!pinId) return
+
+    const droppedPin = confirmedPins.find((p) => p.id === pinId)
+    if (!droppedPin) return
+
+    const currentDayId =
+      droppedPin.itineraryDayId && validDayIds.has(droppedPin.itineraryDayId)
+        ? droppedPin.itineraryDayId
+        : null
+
+    if (currentDayId === targetDayId) return
+
+    onAssignPin?.(pinId, targetDayId)
+  }
+
+  return (
+    <div
+      data-testid="itinerary-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Trip Itinerary"
+      className="fixed inset-0 z-[900] flex items-center justify-center bg-slate-950/75 p-4 sm:p-6 backdrop-blur-sm"
+    >
+      <div className="flex h-[85vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900/95 text-white shadow-2xl backdrop-blur-xl">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-4 border-b border-white/10 px-6 py-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-500/30 bg-blue-500/20 text-blue-300">
+              <CalendarDays className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-lg font-bold text-white">Trip Itinerary</h2>
+                {!isOrganizer && (
+                  <span
+                    data-testid="itinerary-readonly-badge"
+                    className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-slate-300"
+                  >
+                    View only
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-400">
+                {isOrganizer
+                  ? 'Drag confirmed spots from Unassigned into your locked trip days.'
+                  : 'Only the trip organizer can assign confirmed spots to days.'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            data-testid="close-itinerary-modal"
+            onClick={onClose}
+            className="rounded-full p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"
+            aria-label="Close itinerary modal"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Body: Left Unassigned column + Right Locked Days */}
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+          {/* Left Column: Unassigned */}
+          <div
+            data-testid="itinerary-column-unassigned"
+            onDragOver={(e) => handleDragOver(e, 'unassigned')}
+            onDragLeave={() => handleDragLeave('unassigned')}
+            onDrop={(e) => handleDrop(e, null)}
+            className={`flex w-full shrink-0 flex-col border-b border-white/10 md:w-80 md:border-b-0 md:border-r transition-colors ${
+              dragOverTarget === 'unassigned' ? 'bg-blue-500/10' : 'bg-slate-950/40'
+            }`}
+          >
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                Unassigned
+              </h3>
+              <span
+                data-testid="itinerary-unassigned-count"
+                className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-300"
+              >
+                {unassignedPins.length}
+              </span>
+            </div>
+
+            <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
+              {unassignedPins.map((pin) => (
+                <ItineraryPlaceCard
+                  key={pin.id}
+                  pin={pin}
+                  isOrganizer={isOrganizer}
+                  isDragging={draggedPinId === pin.id}
+                  onDragStart={handleDragStart}
+                  onDragEnd={handleDragEnd}
+                  onSelectPin={onSelectPin}
+                />
+              ))}
+            </div>
+
+            {onViewAllDays && (
+              <div className="border-t border-white/10 p-4">
+                <button
+                  type="button"
+                  data-testid="view-all-days-button"
+                  onClick={onViewAllDays}
+                  className={`w-full rounded-xl border px-4 py-2 text-xs font-semibold transition ${
+                    isDayFiltered
+                      ? 'border-blue-400/50 bg-blue-500/20 text-blue-200 hover:bg-blue-500/35 hover:text-white'
+                      : 'border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  All days
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Right Area: Locked Trip Days */}
+          <div
+            data-testid="itinerary-days-container"
+            className="flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-900/60"
+          >
+            {itineraryDays.length === 0 ? (
+              <div
+                data-testid="itinerary-no-locked-dates"
+                className="flex flex-1 flex-col items-center justify-center p-8 text-center"
+              >
+                <div className="mb-3 rounded-full bg-slate-800 p-3 text-slate-400">
+                  <Lock className="h-6 w-6" />
+                </div>
+                <h3 className="text-sm font-semibold text-white">Trip dates are not locked</h3>
+                <p className="mt-1 max-w-sm text-xs text-slate-400">
+                  Lock the trip dates in the trip workspace to generate itinerary days for your confirmed spots.
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-1 gap-4 overflow-x-auto p-4">
+                {itineraryDays.map((day, index) => {
+                  const dayPins = pinsByDay.get(day.id) ?? []
+                  const isDragTarget = dragOverTarget === day.id
+
+                  return (
+                    <div
+                      key={day.id}
+                      data-testid={`itinerary-day-column-${day.id}`}
+                      onDragOver={(e) => handleDragOver(e, day.id)}
+                      onDragLeave={() => handleDragLeave(day.id)}
+                      onDrop={(e) => handleDrop(e, day.id)}
+                      className={`flex w-72 shrink-0 flex-col rounded-xl border transition-colors ${
+                        isDragTarget
+                          ? 'border-blue-400/60 bg-blue-500/10'
+                          : 'border-white/10 bg-slate-950/40'
+                      }`}
+                    >
+                      <div className="border-b border-white/10 px-4 py-3">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <p className="text-xs font-bold uppercase tracking-wider text-blue-300">
+                              Day {index + 1}
+                            </p>
+                            <p className="text-xs text-slate-400">
+                              {formatCalendarDate(day.day)}
+                            </p>
+                          </div>
+                          <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-300">
+                            {dayPins.length}
+                          </span>
+                        </div>
+                        {onViewDaySpots && (
+                          <button
+                            type="button"
+                            data-testid={`view-day-spots-${day.id}`}
+                            onClick={() => onViewDaySpots(day.id)}
+                            className="mt-2.5 w-full rounded-lg border border-blue-400/30 bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-200 transition hover:bg-blue-500/30 hover:text-white"
+                          >
+                            View spots
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex-1 space-y-2.5 overflow-y-auto p-3">
+                        {dayPins.map((pin) => (
+                          <ItineraryPlaceCard
+                            key={pin.id}
+                            pin={pin}
+                            isOrganizer={isOrganizer}
+                            isDragging={draggedPinId === pin.id}
+                            onDragStart={handleDragStart}
+                            onDragEnd={handleDragEnd}
+                            onSelectPin={onSelectPin}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

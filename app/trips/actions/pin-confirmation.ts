@@ -104,7 +104,7 @@ export async function revertPinAction(
 
   const { data, error } = await auth.supabase
     .from('pins')
-    .update({ is_confirmed: false })
+    .update({ is_confirmed: false, itinerary_day_id: null })
     .eq('id', pinId)
     .eq('trip_id', tripId)
     .select('id')

@@ -44,6 +44,11 @@ export interface PinVote {
   createdAt: string
 }
 
+export interface ItineraryDay {
+  id: string
+  day: string
+}
+
 /**
  * @brief A comment written by a trip member under a pin.
  */
@@ -70,6 +75,7 @@ export interface Pin {
   votes?: PinVote[]
   comments?: PinComment[]
   isConfirmed?: boolean
+  itineraryDayId?: string | null
 }
 
 export interface PlaceSearchResult {
