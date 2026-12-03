@@ -22,6 +22,8 @@ const PIN_SELECT = `
   created_at,
   is_confirmed,
   itinerary_day_id,
+  start_time,
+  itinerary_order,
   pin_votes (
     id,
     pin_id,

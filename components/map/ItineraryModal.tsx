@@ -2,7 +2,7 @@
 
 /**
  * @file components/map/ItineraryModal.tsx
- * @brief Centered modal for viewing and organizing confirmed trip spots into locked itinerary days.
+ * @brief Centered modal for viewing and organizing confirmed trip spots into locked itinerary days, setting start times, and reordering untimed events.
  */
 
 import React, { useState } from 'react'
@@ -14,7 +14,12 @@ import {
   getCategoryIcon,
 } from '@/types/map'
 import { formatCalendarDate } from '@/utils/date-formatter'
-import { CalendarDays, GripVertical, Lock, X } from 'lucide-react'
+import {
+  normalizeStartTime,
+  reorderUntimedDayPinIds,
+  sortDayPins,
+} from '@/services/itinerary-order'
+import { CalendarDays, Clock, GripVertical, Lock, X } from 'lucide-react'
 
 interface ItineraryModalProps {
   isOpen: boolean
@@ -24,6 +29,8 @@ interface ItineraryModalProps {
   isOrganizer?: boolean
   isDayFiltered?: boolean
   onAssignPin?: (pinId: string, itineraryDayId: string | null) => void
+  onSetPinStartTime?: (pinId: string, startTime: string | null) => void
+  onReorderDayPins?: (itineraryDayId: string, orderedPinIds: string[]) => void
   onSelectPin?: (pin: Pin) => void
   onViewDaySpots?: (dayId: string) => void
   onViewAllDays?: () => void
@@ -31,22 +38,122 @@ interface ItineraryModalProps {
 
 interface ItineraryPlaceCardProps {
   pin: Pin
+  dayId: string | null
   isOrganizer: boolean
   isDragging: boolean
+  isReorderTarget: boolean
   onDragStart: (e: React.DragEvent<HTMLDivElement>, pinId: string) => void
   onDragEnd: () => void
+  onCardDragOver?: (e: React.DragEvent<HTMLDivElement>, pin: Pin) => void
+  onCardDragLeave?: (pinId: string) => void
+  onCardDrop?: (e: React.DragEvent<HTMLDivElement>, pin: Pin) => void
+  onSetPinStartTime?: (pinId: string, startTime: string | null) => void
   onSelectPin?: (pin: Pin) => void
+}
+
+interface ItineraryStartTimeControlsProps {
+  pinId: string
+  pinName: string
+  startTime: string | null
+  onSetPinStartTime: (pinId: string, startTime: string | null) => void
+}
+
+function ItineraryStartTimeControls({
+  pinId,
+  pinName,
+  startTime,
+  onSetPinStartTime,
+}: ItineraryStartTimeControlsProps) {
+  return (
+    <div
+      className="mt-2 flex items-center gap-1.5"
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <label
+        htmlFor={`itinerary-time-${pinId}`}
+        className="text-[11px] font-medium text-slate-400"
+      >
+        Time
+      </label>
+      <input
+        id={`itinerary-time-${pinId}`}
+        type="time"
+        data-testid={`itinerary-pin-time-input-${pinId}`}
+        aria-label={`Start time for ${pinName}`}
+        value={startTime ?? ''}
+        onChange={(e) => onSetPinStartTime(pinId, e.target.value || null)}
+        className="rounded-lg border border-white/15 bg-slate-900/90 px-2 py-1 text-xs text-slate-100 outline-none focus:border-blue-400"
+      />
+      {startTime && (
+        <button
+          type="button"
+          data-testid={`itinerary-pin-time-clear-${pinId}`}
+          aria-label={`Clear start time for ${pinName}`}
+          onClick={() => onSetPinStartTime(pinId, null)}
+          className="rounded-md border border-white/10 bg-white/5 px-1.5 py-0.5 text-[11px] text-slate-300 hover:bg-white/15 hover:text-white"
+        >
+          Clear
+        </button>
+      )}
+    </div>
+  )
+}
+
+function getCardBorderClasses(isReorderTarget: boolean, isOrganizer: boolean, isDragging: boolean) {
+  const targetClass = isReorderTarget
+    ? 'border-blue-400 ring-2 ring-blue-400/50 bg-blue-500/15'
+    : 'border-white/10'
+  const interactiveClass = isOrganizer
+    ? 'cursor-grab active:cursor-grabbing hover:border-blue-400/40 hover:bg-slate-800'
+    : ''
+  const draggingClass = isDragging ? 'opacity-50 ring-2 ring-blue-400' : ''
+  return `group rounded-xl border bg-slate-800/80 p-3 transition-all ${targetClass} ${interactiveClass} ${draggingClass}`
+}
+
+function ItineraryCardHeader({ pin, startTime }: { pin: Pin; startTime: string | null }) {
+  const categoryColor = getCategoryColor(pin.category)
+  return (
+    <div className="flex items-center justify-between gap-2 mb-1">
+      <div className="flex items-center gap-1.5 min-w-0">
+        <span
+          aria-hidden="true"
+          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px]"
+          style={{ backgroundColor: categoryColor }}
+        >
+          {getCategoryIcon(pin.category)}
+        </span>
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">
+          {getCategoryLabel(pin.category)}
+        </span>
+      </div>
+      {startTime && (
+        <span
+          data-testid={`itinerary-pin-time-badge-${pin.id}`}
+          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-blue-400/30 bg-blue-500/15 px-2 py-0.5 text-[10px] font-semibold text-blue-200"
+        >
+          <Clock className="h-2.5 w-2.5" />
+          {startTime}
+        </span>
+      )}
+    </div>
+  )
 }
 
 function ItineraryPlaceCard({
   pin,
+  dayId,
   isOrganizer,
   isDragging,
+  isReorderTarget,
   onDragStart,
   onDragEnd,
+  onCardDragOver,
+  onCardDragLeave,
+  onCardDrop,
+  onSetPinStartTime,
   onSelectPin,
 }: ItineraryPlaceCardProps) {
-  const categoryColor = getCategoryColor(pin.category)
+  const startTime = dayId ? normalizeStartTime(pin.startTime) : null
 
   return (
     <div
@@ -54,9 +161,10 @@ function ItineraryPlaceCard({
       draggable={isOrganizer}
       onDragStart={(e) => onDragStart(e, pin.id)}
       onDragEnd={onDragEnd}
-      className={`group rounded-xl border border-white/10 bg-slate-800/80 p-3 transition-all ${
-        isOrganizer ? 'cursor-grab active:cursor-grabbing hover:border-blue-400/40 hover:bg-slate-800' : ''
-      } ${isDragging ? 'opacity-50 ring-2 ring-blue-400' : ''}`}
+      onDragOver={onCardDragOver ? (e) => onCardDragOver(e, pin) : undefined}
+      onDragLeave={onCardDragLeave ? () => onCardDragLeave(pin.id) : undefined}
+      onDrop={onCardDrop ? (e) => onCardDrop(e, pin) : undefined}
+      className={getCardBorderClasses(isReorderTarget, isOrganizer, isDragging)}
     >
       <div className="flex items-start gap-2">
         {isOrganizer && (
@@ -66,18 +174,7 @@ function ItineraryPlaceCard({
           />
         )}
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5 mb-1">
-            <span
-              aria-hidden="true"
-              className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px]"
-              style={{ backgroundColor: categoryColor }}
-            >
-              {getCategoryIcon(pin.category)}
-            </span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-              {getCategoryLabel(pin.category)}
-            </span>
-          </div>
+          <ItineraryCardHeader pin={pin} startTime={startTime} />
           <button
             type="button"
             onClick={() => onSelectPin?.(pin)}
@@ -87,6 +184,14 @@ function ItineraryPlaceCard({
           </button>
           {pin.description && (
             <p className="mt-1 text-xs text-slate-400 line-clamp-2">{pin.description}</p>
+          )}
+          {dayId && isOrganizer && onSetPinStartTime && (
+            <ItineraryStartTimeControls
+              pinId={pin.id}
+              pinName={pin.name}
+              startTime={startTime}
+              onSetPinStartTime={onSetPinStartTime}
+            />
           )}
         </div>
       </div>
@@ -111,6 +216,9 @@ function partitionConfirmedPins(pins: Pin[], itineraryDays: ItineraryDay[]) {
       pinsByDay.get(pin.itineraryDayId)!.push(pin)
     }
   }
+  for (const [dayId, dayPins] of pinsByDay.entries()) {
+    pinsByDay.set(dayId, sortDayPins(dayPins))
+  }
 
   return { confirmedPins, validDayIds, unassignedPins, pinsByDay }
 }
@@ -126,12 +234,15 @@ export function ItineraryModal({
   isOrganizer = false,
   isDayFiltered = false,
   onAssignPin,
+  onSetPinStartTime,
+  onReorderDayPins,
   onSelectPin,
   onViewDaySpots,
   onViewAllDays,
 }: ItineraryModalProps) {
   const [draggedPinId, setDraggedPinId] = useState<string | null>(null)
   const [dragOverTarget, setDragOverTarget] = useState<string | null>(null)
+  const [dragOverPinId, setDragOverPinId] = useState<string | null>(null)
 
   if (!isOpen) return null
 
@@ -153,6 +264,7 @@ export function ItineraryModal({
   const handleDragEnd = () => {
     setDraggedPinId(null)
     setDragOverTarget(null)
+    setDragOverPinId(null)
   }
 
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>, targetKey: string) => {
@@ -170,9 +282,62 @@ export function ItineraryModal({
     }
   }
 
+  const resolveCurrentDayId = (pin: Pin) =>
+    pin.itineraryDayId && validDayIds.has(pin.itineraryDayId) ? pin.itineraryDayId : null
+
+  const canReorderWithinSameDay = (draggedPin: Pin, targetPin: Pin, dayId: string) =>
+    resolveCurrentDayId(draggedPin) === dayId &&
+    resolveCurrentDayId(targetPin) === dayId &&
+    !normalizeStartTime(draggedPin.startTime) &&
+    !normalizeStartTime(targetPin.startTime) &&
+    draggedPin.id !== targetPin.id
+
+  const handleCardDragOver = (e: React.DragEvent<HTMLDivElement>, targetPin: Pin, dayId: string) => {
+    if (!isOrganizer || !draggedPinId) return
+    const draggedPin = confirmedPins.find((p) => p.id === draggedPinId)
+    if (!draggedPin || !canReorderWithinSameDay(draggedPin, targetPin, dayId)) return
+
+    e.preventDefault()
+    e.stopPropagation()
+    e.dataTransfer.dropEffect = 'move'
+    if (dragOverPinId !== targetPin.id) {
+      setDragOverPinId(targetPin.id)
+    }
+  }
+
+  const handleCardDragLeave = (pinId: string) => {
+    if (dragOverPinId === pinId) {
+      setDragOverPinId(null)
+    }
+  }
+
+  const handleCardDrop = (e: React.DragEvent<HTMLDivElement>, targetPin: Pin, dayId: string) => {
+    if (!isOrganizer || itineraryDays.length === 0) return
+    const pinId = e.dataTransfer.getData('text/plain') || draggedPinId
+    if (!pinId) return
+
+    const draggedPin = confirmedPins.find((p) => p.id === pinId)
+    if (!draggedPin || !canReorderWithinSameDay(draggedPin, targetPin, dayId)) {
+      return
+    }
+
+    e.preventDefault()
+    e.stopPropagation()
+    setDragOverTarget(null)
+    setDragOverPinId(null)
+    setDraggedPinId(null)
+
+    const dayPins = pinsByDay.get(dayId) ?? []
+    const orderedIds = reorderUntimedDayPinIds(dayPins, draggedPin.id, targetPin.id)
+    if (orderedIds) {
+      onReorderDayPins?.(dayId, orderedIds)
+    }
+  }
+
   const handleDrop = (e: React.DragEvent<HTMLDivElement>, targetDayId: string | null) => {
     e.preventDefault()
     setDragOverTarget(null)
+    setDragOverPinId(null)
     if (!isOrganizer || itineraryDays.length === 0) return
 
     const pinId = e.dataTransfer.getData('text/plain') || draggedPinId
@@ -182,11 +347,7 @@ export function ItineraryModal({
     const droppedPin = confirmedPins.find((p) => p.id === pinId)
     if (!droppedPin) return
 
-    const currentDayId =
-      droppedPin.itineraryDayId && validDayIds.has(droppedPin.itineraryDayId)
-        ? droppedPin.itineraryDayId
-        : null
-
+    const currentDayId = resolveCurrentDayId(droppedPin)
     if (currentDayId === targetDayId) return
 
     onAssignPin?.(pinId, targetDayId)
@@ -221,8 +382,8 @@ export function ItineraryModal({
               </div>
               <p className="text-xs text-slate-400">
                 {isOrganizer
-                  ? 'Drag confirmed spots from Unassigned into your locked trip days.'
-                  : 'Only the trip organizer can assign confirmed spots to days.'}
+                  ? 'Drag confirmed spots into days, set start times, or drag untimed events to reorder.'
+                  : 'Only the trip organizer can update or schedule the itinerary.'}
               </p>
             </div>
           </div>
@@ -267,8 +428,10 @@ export function ItineraryModal({
                 <ItineraryPlaceCard
                   key={pin.id}
                   pin={pin}
+                  dayId={null}
                   isOrganizer={isOrganizer}
                   isDragging={draggedPinId === pin.id}
+                  isReorderTarget={false}
                   onDragStart={handleDragStart}
                   onDragEnd={handleDragEnd}
                   onSelectPin={onSelectPin}
@@ -362,10 +525,16 @@ export function ItineraryModal({
                           <ItineraryPlaceCard
                             key={pin.id}
                             pin={pin}
+                            dayId={day.id}
                             isOrganizer={isOrganizer}
                             isDragging={draggedPinId === pin.id}
+                            isReorderTarget={dragOverPinId === pin.id}
                             onDragStart={handleDragStart}
                             onDragEnd={handleDragEnd}
+                            onCardDragOver={(e, target) => handleCardDragOver(e, target, day.id)}
+                            onCardDragLeave={handleCardDragLeave}
+                            onCardDrop={(e, target) => handleCardDrop(e, target, day.id)}
+                            onSetPinStartTime={onSetPinStartTime}
                             onSelectPin={onSelectPin}
                           />
                         ))}

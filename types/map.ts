@@ -63,6 +63,8 @@ export interface Pin {
   votes?: PinVote[]
   isConfirmed?: boolean
   itineraryDayId?: string | null
+  startTime?: string | null
+  itineraryOrder?: number | null
 }
 
 export interface PlaceSearchResult {
