@@ -5,6 +5,7 @@
 
 import { isPinCategory } from '@/types/map'
 import type { Pin, PinCategory, PinComment, PinVote } from '@/types/map'
+import { normalizeStartTime } from '@/services/itinerary-order'
 
 /**
  * @brief Categories used before US-3.4, mapped to their closest current category.
@@ -31,6 +32,8 @@ export interface PinRow {
   created_at?: string | null
   is_confirmed?: boolean | null
   itinerary_day_id?: string | null
+  start_time?: string | null
+  itinerary_order?: number | null
   pin_votes?: PinVoteRow[] | null
   pin_comments?: PinCommentRow[] | null
 }
@@ -129,6 +132,11 @@ export function mapPinRow(row: PinRow): Pin {
     comments: (row.pin_comments ?? []).map(mapPinCommentRow).sort(byCreatedAt),
     isConfirmed: Boolean(row.is_confirmed),
     itineraryDayId: row.itinerary_day_id ?? null,
+    startTime: row.itinerary_day_id ? normalizeStartTime(row.start_time) : null,
+    itineraryOrder:
+      row.itinerary_day_id && typeof row.itinerary_order === 'number'
+        ? row.itinerary_order
+        : null,
   }
 }
 

@@ -87,7 +87,30 @@ describe('pin-mappers', () => {
       comments: [],
       isConfirmed: true,
       itineraryDayId: null,
+      startTime: null,
+      itineraryOrder: null,
     })
+  })
+
+  it('maps startTime and itineraryOrder only when assigned to an itinerary day', () => {
+    const assigned = mapPinRow({
+      ...pinRow,
+      itinerary_day_id: 'day-1',
+      start_time: '09:30',
+      itinerary_order: 2,
+    })
+    expect(assigned.itineraryDayId).toBe('day-1')
+    expect(assigned.startTime).toBe('09:30')
+    expect(assigned.itineraryOrder).toBe(2)
+
+    const unassigned = mapPinRow({
+      ...pinRow,
+      itinerary_day_id: null,
+      start_time: '09:30',
+      itinerary_order: 2,
+    })
+    expect(unassigned.startTime).toBeNull()
+    expect(unassigned.itineraryOrder).toBeNull()
   })
 
   it('maps a comment row', () => {

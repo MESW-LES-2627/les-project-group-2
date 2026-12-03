@@ -76,6 +76,8 @@ export interface Pin {
   comments?: PinComment[]
   isConfirmed?: boolean
   itineraryDayId?: string | null
+  startTime?: string | null
+  itineraryOrder?: number | null
 }
 
 export interface PlaceSearchResult {

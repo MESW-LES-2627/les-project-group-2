@@ -4,8 +4,8 @@
  */
 
 import React from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { CategoryLegend } from '@/components/map/CategoryLegend'
 import { PIN_CATEGORIES } from '@/types/map'
 
@@ -29,5 +29,29 @@ describe('CategoryLegend', () => {
     render(<CategoryLegend />)
 
     expect(screen.getByRole('region', { name: 'Map legend' })).toBeTruthy()
+  })
+
+  it('supports toggling categories and clearing active filters when callbacks are provided', () => {
+    const onToggleCategory = vi.fn()
+    const onClearCategories = vi.fn()
+
+    render(
+      <CategoryLegend
+        selectedCategories={['food']}
+        onToggleCategory={onToggleCategory}
+        onClearCategories={onClearCategories}
+      />
+    )
+
+    const foodBtn = screen.getByTestId('category-filter-food')
+    const visitBtn = screen.getByTestId('category-filter-visit')
+    expect(foodBtn.getAttribute('aria-pressed')).toBe('true')
+    expect(visitBtn.getAttribute('aria-pressed')).toBe('false')
+
+    fireEvent.click(visitBtn)
+    expect(onToggleCategory).toHaveBeenCalledWith('visit')
+
+    fireEvent.click(screen.getByTestId('category-filter-clear'))
+    expect(onClearCategories).toHaveBeenCalledTimes(1)
   })
 })

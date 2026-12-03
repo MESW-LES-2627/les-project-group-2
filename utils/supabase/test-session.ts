@@ -57,6 +57,8 @@ export interface PlanitTestSession {
     created_at?: string | null
     is_confirmed?: boolean | null
     itinerary_day_id?: string | null
+    start_time?: string | null
+    itinerary_order?: number | null
   }>
   expenses?: Array<{
     id: string
@@ -310,7 +312,13 @@ function applyPinUpdate(
 ) {
   if (typeof data !== 'object' || data === null) return
   if (table === 'pins') {
-    findPins(session, filters).forEach((pin) => Object.assign(pin, data))
+    findPins(session, filters).forEach((pin) => {
+      Object.assign(pin, data)
+      if ((data as Record<string, unknown>).itinerary_day_id === null) {
+        pin.start_time = null
+        pin.itinerary_order = null
+      }
+    })
   } else if (table === 'pin_votes') {
     findPinVotes(session, filters).forEach((vote) => Object.assign(vote, data))
   }
@@ -469,7 +477,12 @@ function handleRpcUnlockTripDates(session: PlanitTestSession, syncCookie: () => 
     trip.locked_start_date = null
     trip.locked_end_date = null
     session.itineraryDays = []
-    session.pins = (session.pins ?? []).map((pin) => ({ ...pin, itinerary_day_id: null }))
+    session.pins = (session.pins ?? []).map((pin) => ({
+      ...pin,
+      itinerary_day_id: null,
+      start_time: null,
+      itinerary_order: null,
+    }))
     syncCookie()
   }
   return { data: null, error: null }
@@ -680,6 +693,14 @@ export function buildTestSupabaseClient(session: PlanitTestSession, cookieStore?
             },
             trip_members: () => handleTripMembersSingle(session, filters),
             trip_date_windows: () => handleTripDateWindowsQuery(session, filters, query._action, syncCookie),
+            trip_itinerary_days: () => {
+              const dayId = filters['id'] as string | undefined
+              const tripId = filters['trip_id'] as string | undefined
+              const found = (session.itineraryDays ?? []).find(
+                (d) => (!dayId || d.id === dayId) && (!tripId || d.trip_id === tripId)
+              )
+              return { data: found ?? null, error: null }
+            },
             pins: () => {
               const inserted = query._inserted as SessionPin | undefined
               const found = inserted ?? findPins(session, filters)[0] ?? null
@@ -700,6 +721,14 @@ export function buildTestSupabaseClient(session: PlanitTestSession, cookieStore?
             trips: () => handleTripsMaybeSingle(session, filters),
             trip_members: () => handleTripMembersMaybeSingle(session, filters, query._action, syncCookie),
             trip_date_windows: () => handleTripDateWindowsQuery(session, filters, query._action, syncCookie),
+            trip_itinerary_days: () => {
+              const dayId = filters['id'] as string | undefined
+              const tripId = filters['trip_id'] as string | undefined
+              const found = (session.itineraryDays ?? []).find(
+                (d) => (!dayId || d.id === dayId) && (!tripId || d.trip_id === tripId)
+              )
+              return { data: found ?? null, error: null }
+            },
             pins: () => {
               const found = findPins(session, filters)[0] ?? null
               return { data: found ? withPinVotes(session, found) : null, error: null }

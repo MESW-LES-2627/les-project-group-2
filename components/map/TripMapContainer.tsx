@@ -23,7 +23,12 @@ import { withComment, withoutComment } from '@/utils/pin-comments'
 import { PinVoteCard } from './PinVoteCard'
 import { ProfileCard } from '@/components/profile'
 import { confirmPinAction, revertPinAction } from '@/app/trips/actions/pin-confirmation'
-import { assignPinToItineraryDayAction } from '@/app/trips/actions/itinerary'
+import {
+  assignPinToItineraryDayAction,
+  reorderItineraryDayPinsAction,
+  setPinStartTimeAction,
+} from '@/app/trips/actions/itinerary'
+import { getNextItineraryOrder } from '@/services/itinerary-order'
 import { createPinAction } from '@/app/trips/actions/create-pin'
 import { addPinCommentAction, deletePinCommentAction } from '@/app/trips/actions/pin-comments'
 import { togglePinVoteAction } from '@/app/trips/actions/vote-pin'
@@ -293,6 +298,7 @@ export function TripMapContainer({
     initialPins.length > 0 ? initialPins.map((p) => [p.lat, p.lng]) : null
   )
   const [activeItineraryDayId, setActiveItineraryDayId] = useState<string | null>(null)
+  const [selectedCategories, setSelectedCategories] = useState<PinCategory[]>([])
   const [isTripsCardOpen, setIsTripsCardOpen] = useState(false)
   const [isConfirmedSpotsOpen, setIsConfirmedSpotsOpen] = useState(false)
   const [isItineraryOpen, setIsItineraryOpen] = useState(false)
@@ -314,10 +320,19 @@ export function TripMapContainer({
   const confirmedPins = pins.filter((p) => Boolean(p.isConfirmed))
   const visibleMapPins = useMemo(
     () =>
-      activeItineraryDayId
-        ? pins.filter((p) => p.isConfirmed && p.itineraryDayId === activeItineraryDayId)
-        : pins,
-    [activeItineraryDayId, pins]
+      pins.filter((pin) => {
+        if (
+          activeItineraryDayId &&
+          (!pin.isConfirmed || pin.itineraryDayId !== activeItineraryDayId)
+        ) {
+          return false
+        }
+        if (selectedCategories.length > 0 && !selectedCategories.includes(pin.category)) {
+          return false
+        }
+        return true
+      }),
+    [activeItineraryDayId, pins, selectedCategories]
   )
 
   /**
@@ -368,6 +383,11 @@ export function TripMapContainer({
         const createdPin = result.pin
         setPins((prev) => [...prev, createdPin])
         setSelectedPin(createdPin)
+        setSelectedCategories((prev) =>
+          prev.length > 0 && !prev.includes(createdPin.category)
+            ? [...prev, createdPin.category]
+            : prev
+        )
         return
       }
 
@@ -386,6 +406,11 @@ export function TripMapContainer({
       }
       setPins((prev) => [...prev, newPin])
       setSelectedPin(newPin)
+      setSelectedCategories((prev) =>
+        prev.length > 0 && !prev.includes(newPin.category)
+          ? [...prev, newPin.category]
+          : prev
+      )
     },
     [activeItineraryDayId, currentUserEmail, pendingPin, shouldPersist, tripId]
   )
@@ -442,7 +467,7 @@ export function TripMapContainer({
     (updatedPin: Pin) => {
       const normalizedPin = updatedPin.isConfirmed
         ? updatedPin
-        : { ...updatedPin, itineraryDayId: null }
+        : { ...updatedPin, itineraryDayId: null, startTime: null, itineraryOrder: null }
       const previousPin = pins.find((p) => p.id === normalizedPin.id)
       setPins((prev) => prev.map((p) => (p.id === normalizedPin.id ? normalizedPin : p)))
       setSelectedPin(normalizedPin)
@@ -474,13 +499,28 @@ export function TripMapContainer({
       const previousPin = pins.find((p) => p.id === pinId)
       if (!previousPin || !previousPin.isConfirmed) return
 
-      const updatedPin: Pin = { ...previousPin, itineraryDayId }
+      const nextOrder =
+        itineraryDayId === null
+          ? null
+          : getNextItineraryOrder(
+              pins.filter((p) => p.isConfirmed && p.itineraryDayId === itineraryDayId && p.id !== pinId)
+            )
+      const updatedPin: Pin = {
+        ...previousPin,
+        itineraryDayId,
+        ...(itineraryDayId === null ? { startTime: null, itineraryOrder: null } : { itineraryOrder: nextOrder }),
+      }
       setPins((prev) => prev.map((p) => (p.id === pinId ? updatedPin : p)))
       setSelectedPin((prev) => (prev?.id === pinId ? updatedPin : prev))
 
       if (!shouldPersist) return
 
-      void assignPinToItineraryDayAction(tripId, pinId, itineraryDayId)
+      void assignPinToItineraryDayAction(
+        tripId,
+        pinId,
+        itineraryDayId,
+        itineraryDayId === null ? undefined : nextOrder
+      )
         .then((result) => {
           if (!result.error) return
           setPersistenceError(result.error)
@@ -493,6 +533,71 @@ export function TripMapContainer({
         })
     },
     [isOrganizer, pins, restorePin, shouldPersist, tripId]
+  )
+
+  /**
+   * @brief Sets or clears the start time (HH:MM) for an assigned confirmed pin.
+   */
+  const handleSetPinStartTime = useCallback(
+    (pinId: string, startTime: string | null) => {
+      if (!isOrganizer) return
+      const previousPin = pins.find((p) => p.id === pinId)
+      if (!previousPin || !previousPin.isConfirmed || !previousPin.itineraryDayId) return
+
+      const updatedPin: Pin = { ...previousPin, startTime }
+      setPins((prev) => prev.map((p) => (p.id === pinId ? updatedPin : p)))
+      setSelectedPin((prev) => (prev?.id === pinId ? updatedPin : prev))
+
+      if (!shouldPersist) return
+
+      void setPinStartTimeAction(tripId, pinId, startTime)
+        .then((result) => {
+          if (!result.error) return
+          setPersistenceError(result.error)
+          restorePin(previousPin)
+        })
+        .catch((error) => {
+          console.error('Failed to persist pin start time:', error)
+          setPersistenceError('Failed to update start time.')
+          restorePin(previousPin)
+        })
+    },
+    [isOrganizer, pins, restorePin, shouldPersist, tripId]
+  )
+
+  /**
+   * @brief Persists manual ordering of untimed events within an itinerary day.
+   */
+  const handleReorderDayPins = useCallback(
+    (itineraryDayId: string, orderedPinIds: string[]) => {
+      if (!isOrganizer || orderedPinIds.length === 0) return
+      const previousPins = pins
+      const orderById = new Map(orderedPinIds.map((id, index) => [id, index]))
+
+      setPins((prev) =>
+        prev.map((pin) =>
+          orderById.has(pin.id) ? { ...pin, itineraryOrder: orderById.get(pin.id)! } : pin
+        )
+      )
+      setSelectedPin((prev) =>
+        prev && orderById.has(prev.id) ? { ...prev, itineraryOrder: orderById.get(prev.id)! } : prev
+      )
+
+      if (!shouldPersist) return
+
+      void reorderItineraryDayPinsAction(tripId, itineraryDayId, orderedPinIds)
+        .then((result) => {
+          if (!result.error) return
+          setPersistenceError(result.error)
+          setPins(previousPins)
+        })
+        .catch((error) => {
+          console.error('Failed to persist itinerary order:', error)
+          setPersistenceError('Failed to reorder itinerary events.')
+          setPins(previousPins)
+        })
+    },
+    [isOrganizer, pins, shouldPersist, tripId]
   )
 
   /**
@@ -509,26 +614,57 @@ export function TripMapContainer({
   const handleViewDaySpots = useCallback(
     (dayId: string) => {
       const dayPins = pins.filter((p) => p.isConfirmed && p.itineraryDayId === dayId)
+      const matchingPins =
+        selectedCategories.length > 0
+          ? dayPins.filter((p) => selectedCategories.includes(p.category))
+          : dayPins
       setActiveItineraryDayId(dayId)
       setSelectedPin(null)
       setIsItineraryOpen(false)
-      if (dayPins.length > 0) {
-        setFitBoundsTarget(dayPins.map((p) => [p.lat, p.lng]))
+      const boundsPins = matchingPins.length > 0 ? matchingPins : dayPins
+      if (boundsPins.length > 0) {
+        setFitBoundsTarget(boundsPins.map((p) => [p.lat, p.lng]))
       }
     },
-    [pins]
+    [pins, selectedCategories]
   )
 
   /**
-   * @brief Clears any active itinerary day filter so all pins are visible on the map again.
+   * @brief Clears any active itinerary day filter so all pins matching the category filter are visible again.
    */
   const handleViewAllDays = useCallback(() => {
+    const matchingPins =
+      selectedCategories.length > 0
+        ? pins.filter((p) => selectedCategories.includes(p.category))
+        : pins
     setActiveItineraryDayId(null)
     setIsItineraryOpen(false)
-    if (pins.length > 0) {
-      setFitBoundsTarget(pins.map((p) => [p.lat, p.lng]))
+    if (matchingPins.length > 0) {
+      setFitBoundsTarget(matchingPins.map((p) => [p.lat, p.lng]))
     }
-  }, [pins])
+  }, [pins, selectedCategories])
+
+  /**
+   * @brief Toggles a category in the active map category filter.
+   */
+  const handleToggleCategory = useCallback((category: PinCategory) => {
+    setSelectedCategories((prev) => {
+      const next = prev.includes(category)
+        ? prev.filter((item) => item !== category)
+        : [...prev, category]
+      setSelectedPin((current) =>
+        current && next.length > 0 && !next.includes(current.category) ? null : current
+      )
+      return next
+    })
+  }, [])
+
+  /**
+   * @brief Clears all active category filters so every category is shown on the map.
+   */
+  const handleClearCategories = useCallback(() => {
+    setSelectedCategories([])
+  }, [])
 
   /**
    * @brief Reverts a confirmed spot back to proposed state.
@@ -707,6 +843,8 @@ export function TripMapContainer({
         isOrganizer={isOrganizer}
         isDayFiltered={activeItineraryDayId !== null}
         onAssignPin={handleAssignPinToItineraryDay}
+        onSetPinStartTime={handleSetPinStartTime}
+        onReorderDayPins={handleReorderDayPins}
         onViewDaySpots={handleViewDaySpots}
         onViewAllDays={handleViewAllDays}
         onSelectPin={(pin) => {
@@ -758,8 +896,12 @@ export function TripMapContainer({
         />
       )}
 
-      {/* Legend explaining each pin category */}
-      <CategoryLegend />
+      {/* Legend and category filter controls */}
+      <CategoryLegend
+        selectedCategories={selectedCategories}
+        onToggleCategory={handleToggleCategory}
+        onClearCategories={handleClearCategories}
+      />
 
       {/* New Pin Modal Dialog: the category is mandatory */}
       {pendingPin && (
