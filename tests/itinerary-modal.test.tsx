@@ -137,6 +137,49 @@ describe('ItineraryModal', () => {
     expect(screen.queryByText('Unconfirmed Spot')).toBeNull()
   })
 
+  it('shows a chronological timeline with event details and empty days', () => {
+    const onSelectPin = vi.fn()
+    const dayOnePin = { ...confirmedPin2, itineraryDayId: 'day-1' }
+    const dayTwoPin = { ...confirmedPin1, itineraryDayId: 'day-2', startTime: '08:30' }
+    const days = [
+      { id: 'day-2', day: '2026-07-02' },
+      { id: 'empty-day', day: '2026-07-03' },
+      { id: 'day-1', day: '2026-07-01' },
+    ]
+
+    render(
+      <ItineraryModal
+        isOpen
+        onClose={vi.fn()}
+        pins={[dayTwoPin, dayOnePin]}
+        itineraryDays={days}
+        onSelectPin={onSelectPin}
+      />
+    )
+
+    fireEvent.click(screen.getByTestId('timeline-view-button'))
+
+    const dayIds = Array.from(
+      screen.getByTestId('itinerary-timeline').querySelectorAll('[data-testid^="timeline-day-"]')
+    ).map((day) => day.getAttribute('data-testid'))
+    expect(dayIds).toEqual([
+      'timeline-day-day-1',
+      'timeline-day-day-2',
+      'timeline-day-empty-day',
+    ])
+
+    const event = screen.getByTestId('timeline-event-pin-2')
+    expect(within(event).getByTestId('timeline-event-time-pin-2').textContent).toContain('No time set')
+    expect(within(event).getByText('Food')).toBeTruthy()
+    expect(screen.getByTestId('timeline-event-time-pin-1').textContent).toContain('08:30')
+    fireEvent.click(within(event).getByTestId('timeline-event-name-pin-2'))
+    expect(onSelectPin).toHaveBeenCalledWith(dayOnePin)
+
+    expect(screen.getByTestId('timeline-empty-day-empty-day').textContent).toContain(
+      'No events planned for this day.'
+    )
+  })
+
   it('allows the organizer to drag a confirmed spot from Unassigned to a day column', () => {
     const onAssignPin = vi.fn()
     render(

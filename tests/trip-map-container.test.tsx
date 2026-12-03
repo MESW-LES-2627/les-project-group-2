@@ -269,6 +269,37 @@ describe('TripMapContainer Unit Tests', () => {
     expect(screen.getByTestId('toggle-confirmed-spots-button').textContent).toContain('Confirmed (0)')
   })
 
+  it('centers the map on an event selected from the timeline', () => {
+    const eventPin: Pin = {
+      ...testPins[0],
+      id: 'timeline-pin',
+      name: 'Timeline spot',
+      lat: 41.15,
+      lng: -8.61,
+      isConfirmed: true,
+      itineraryDayId: 'timeline-day',
+    }
+
+    render(
+      <TripMapContainer
+        tripId="default"
+        initialPins={[eventPin]}
+        initialItineraryDays={[{ id: 'timeline-day', day: '2028-09-01' }]}
+      />
+    )
+
+    fireEvent.click(screen.getByTestId('toggle-itinerary-button'))
+    fireEvent.click(screen.getByTestId('timeline-view-button'))
+    fireEvent.click(screen.getByTestId('timeline-event-name-timeline-pin'))
+
+    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    expect(capturedMapProps?.flyToTarget).toEqual({
+      lat: eventPin.lat,
+      lng: eventPin.lng,
+      zoom: 15,
+    })
+  })
+
   it('filters map pins to a specific itinerary day via View spots, auto-assigns new pins to that day, and restores all via All days', async () => {
     const day1Pin: Pin = {
       ...testPins[0],
