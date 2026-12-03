@@ -140,7 +140,7 @@ describe('ItineraryModal', () => {
   it('shows a chronological timeline with event details and empty days', () => {
     const onSelectPin = vi.fn()
     const dayOnePin = { ...confirmedPin2, itineraryDayId: 'day-1' }
-    const dayTwoPin = { ...confirmedPin1, itineraryDayId: 'day-2' }
+    const dayTwoPin = { ...confirmedPin1, itineraryDayId: 'day-2', startTime: '08:30' }
     const days = [
       { id: 'day-2', day: '2026-07-02' },
       { id: 'empty-day', day: '2026-07-03' },
@@ -171,6 +171,7 @@ describe('ItineraryModal', () => {
     const event = screen.getByTestId('timeline-event-pin-2')
     expect(within(event).getByTestId('timeline-event-time-pin-2').textContent).toContain('No time set')
     expect(within(event).getByText('Food')).toBeTruthy()
+    expect(screen.getByTestId('timeline-event-time-pin-1').textContent).toContain('08:30')
     fireEvent.click(within(event).getByTestId('timeline-event-name-pin-2'))
     expect(onSelectPin).toHaveBeenCalledWith(dayOnePin)
 
@@ -284,5 +285,47 @@ describe('ItineraryModal', () => {
     fireEvent.dragOver(day2, { dataTransfer })
     fireEvent.dragLeave(day2)
     fireEvent.dragEnd(card)
+  })
+
+  it('allows organizer to set and clear start time and reorder untimed events within a day', () => {
+    const onSetPinStartTime = vi.fn()
+    const onReorderDayPins = vi.fn()
+    const day1Pins: Pin[] = [
+      { ...confirmedPin2, id: 'pin-a', name: 'Stop A', itineraryDayId: 'day-1', itineraryOrder: 0 },
+      { ...confirmedPin2, id: 'pin-b', name: 'Stop B', itineraryDayId: 'day-1', itineraryOrder: 1 },
+      { ...confirmedPin2, id: 'pin-c', name: 'Stop C', itineraryDayId: 'day-1', startTime: '08:00', itineraryOrder: 2 },
+    ]
+
+    render(
+      <ItineraryModal
+        isOpen
+        onClose={vi.fn()}
+        pins={day1Pins}
+        itineraryDays={sampleDays}
+        isOrganizer
+        onSetPinStartTime={onSetPinStartTime}
+        onReorderDayPins={onReorderDayPins}
+      />
+    )
+
+    fireEvent.change(screen.getByTestId('itinerary-pin-time-input-pin-a'), {
+      target: { value: '10:30' },
+    })
+    expect(onSetPinStartTime).toHaveBeenCalledWith('pin-a', '10:30')
+
+    fireEvent.click(screen.getByTestId('itinerary-pin-time-clear-pin-c'))
+    expect(onSetPinStartTime).toHaveBeenCalledWith('pin-c', null)
+
+    const cardB = screen.getByTestId('itinerary-pin-card-pin-b')
+    const cardA = screen.getByTestId('itinerary-pin-card-pin-a')
+    const dataTransfer = createDataTransfer('pin-b')
+
+    fireEvent.dragStart(cardB, { dataTransfer })
+    fireEvent.dragOver(cardA, { dataTransfer })
+    fireEvent.dragLeave(cardA)
+    fireEvent.dragOver(cardA, { dataTransfer })
+    fireEvent.drop(cardA, { dataTransfer })
+
+    expect(onReorderDayPins).toHaveBeenCalledWith('day-1', ['pin-b', 'pin-a'])
   })
 })
