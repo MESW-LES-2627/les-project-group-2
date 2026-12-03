@@ -45,7 +45,7 @@ test.describe('US-3.5: Edit/Delete Own Pin Proposal', () => {
     await page.goto('/trips/trip-305/map')
     await expect(page.locator('.leaflet-container')).toBeVisible()
 
-    await page.getByTitle('Belém Tower').click({ force: true })
+    await page.getByTitle('Belém Tower', { exact: true }).click()
     await page.getByTestId('edit-pin-button').click()
     await expect(page.getByTestId('edit-pin-modal')).toBeVisible()
 
@@ -68,7 +68,7 @@ test.describe('US-3.5: Edit/Delete Own Pin Proposal', () => {
     await page.goto('/trips/trip-305/map')
     await expect(page.locator('.leaflet-container')).toBeVisible()
 
-    await page.getByTitle('Belém Tower').click({ force: true })
+    await page.getByTitle('Belém Tower', { exact: true }).click()
     await page.getByTestId('delete-pin-button').click()
 
     await expect(page.getByTestId('pin-vote-card')).toHaveCount(0)
