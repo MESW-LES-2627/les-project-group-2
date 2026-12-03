@@ -22,7 +22,12 @@ import { ItineraryDay, Pin, PinCategory, PlaceSearchResult } from '@/types/map'
 import { PinVoteCard } from './PinVoteCard'
 import { ProfileCard } from '@/components/profile'
 import { confirmPinAction, revertPinAction } from '@/app/trips/actions/pin-confirmation'
-import { assignPinToItineraryDayAction } from '@/app/trips/actions/itinerary'
+import {
+  assignPinToItineraryDayAction,
+  reorderItineraryDayPinsAction,
+  setPinStartTimeAction,
+} from '@/app/trips/actions/itinerary'
+import { getNextItineraryOrder } from '@/services/itinerary-order'
 import { createPinAction } from '@/app/trips/actions/create-pin'
 import { togglePinVoteAction } from '@/app/trips/actions/vote-pin'
 import { updatePinAction, deletePinAction } from '@/app/trips/actions/manage-pins'
@@ -440,7 +445,7 @@ export function TripMapContainer({
     (updatedPin: Pin) => {
       const normalizedPin = updatedPin.isConfirmed
         ? updatedPin
-        : { ...updatedPin, itineraryDayId: null }
+        : { ...updatedPin, itineraryDayId: null, startTime: null, itineraryOrder: null }
       const previousPin = pins.find((p) => p.id === normalizedPin.id)
       setPins((prev) => prev.map((p) => (p.id === normalizedPin.id ? normalizedPin : p)))
       setSelectedPin(normalizedPin)
@@ -472,13 +477,28 @@ export function TripMapContainer({
       const previousPin = pins.find((p) => p.id === pinId)
       if (!previousPin || !previousPin.isConfirmed) return
 
-      const updatedPin: Pin = { ...previousPin, itineraryDayId }
+      const nextOrder =
+        itineraryDayId === null
+          ? null
+          : getNextItineraryOrder(
+              pins.filter((p) => p.isConfirmed && p.itineraryDayId === itineraryDayId && p.id !== pinId)
+            )
+      const updatedPin: Pin = {
+        ...previousPin,
+        itineraryDayId,
+        ...(itineraryDayId === null ? { startTime: null, itineraryOrder: null } : { itineraryOrder: nextOrder }),
+      }
       setPins((prev) => prev.map((p) => (p.id === pinId ? updatedPin : p)))
       setSelectedPin((prev) => (prev?.id === pinId ? updatedPin : prev))
 
       if (!shouldPersist) return
 
-      void assignPinToItineraryDayAction(tripId, pinId, itineraryDayId)
+      void assignPinToItineraryDayAction(
+        tripId,
+        pinId,
+        itineraryDayId,
+        itineraryDayId === null ? undefined : nextOrder
+      )
         .then((result) => {
           if (!result.error) return
           setPersistenceError(result.error)
@@ -491,6 +511,71 @@ export function TripMapContainer({
         })
     },
     [isOrganizer, pins, restorePin, shouldPersist, tripId]
+  )
+
+  /**
+   * @brief Sets or clears the start time (HH:MM) for an assigned confirmed pin.
+   */
+  const handleSetPinStartTime = useCallback(
+    (pinId: string, startTime: string | null) => {
+      if (!isOrganizer) return
+      const previousPin = pins.find((p) => p.id === pinId)
+      if (!previousPin || !previousPin.isConfirmed || !previousPin.itineraryDayId) return
+
+      const updatedPin: Pin = { ...previousPin, startTime }
+      setPins((prev) => prev.map((p) => (p.id === pinId ? updatedPin : p)))
+      setSelectedPin((prev) => (prev?.id === pinId ? updatedPin : prev))
+
+      if (!shouldPersist) return
+
+      void setPinStartTimeAction(tripId, pinId, startTime)
+        .then((result) => {
+          if (!result.error) return
+          setPersistenceError(result.error)
+          restorePin(previousPin)
+        })
+        .catch((error) => {
+          console.error('Failed to persist pin start time:', error)
+          setPersistenceError('Failed to update start time.')
+          restorePin(previousPin)
+        })
+    },
+    [isOrganizer, pins, restorePin, shouldPersist, tripId]
+  )
+
+  /**
+   * @brief Persists manual ordering of untimed events within an itinerary day.
+   */
+  const handleReorderDayPins = useCallback(
+    (itineraryDayId: string, orderedPinIds: string[]) => {
+      if (!isOrganizer || orderedPinIds.length === 0) return
+      const previousPins = pins
+      const orderById = new Map(orderedPinIds.map((id, index) => [id, index]))
+
+      setPins((prev) =>
+        prev.map((pin) =>
+          orderById.has(pin.id) ? { ...pin, itineraryOrder: orderById.get(pin.id)! } : pin
+        )
+      )
+      setSelectedPin((prev) =>
+        prev && orderById.has(prev.id) ? { ...prev, itineraryOrder: orderById.get(prev.id)! } : prev
+      )
+
+      if (!shouldPersist) return
+
+      void reorderItineraryDayPinsAction(tripId, itineraryDayId, orderedPinIds)
+        .then((result) => {
+          if (!result.error) return
+          setPersistenceError(result.error)
+          setPins(previousPins)
+        })
+        .catch((error) => {
+          console.error('Failed to persist itinerary order:', error)
+          setPersistenceError('Failed to reorder itinerary events.')
+          setPins(previousPins)
+        })
+    },
+    [isOrganizer, pins, shouldPersist, tripId]
   )
 
   /**
@@ -653,6 +738,8 @@ export function TripMapContainer({
         isOrganizer={isOrganizer}
         isDayFiltered={activeItineraryDayId !== null}
         onAssignPin={handleAssignPinToItineraryDay}
+        onSetPinStartTime={handleSetPinStartTime}
+        onReorderDayPins={handleReorderDayPins}
         onViewDaySpots={handleViewDaySpots}
         onViewAllDays={handleViewAllDays}
         onSelectPin={(pin) => {
