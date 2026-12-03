@@ -85,20 +85,34 @@ test.describe('US-4.2: Filter Map View by Day and Auto-Fit Bounds', () => {
     await page.goto('/trips/trip-402/map')
     await expect(page.locator('.leaflet-container')).toBeVisible()
 
-    const initialBox1 = await page.getByTitle('★ Belém Tower (Confirmed)').boundingBox()
-    const initialBox2 = await page.getByTitle('★ Jerónimos Monastery (Confirmed)').boundingBox()
-    expect(initialBox1).not.toBeNull()
-    expect(initialBox2).not.toBeNull()
-    const initialDistance = Math.hypot(
-      initialBox2!.x - initialBox1!.x,
-      initialBox2!.y - initialBox1!.y
-    )
+    const markerDistance = async () => {
+      const [box1, box2] = await Promise.all([
+        page.getByTitle('★ Belém Tower (Confirmed)').boundingBox(),
+        page.getByTitle('★ Jerónimos Monastery (Confirmed)').boundingBox(),
+      ])
+      if (!box1 || !box2) return 0
+      return Math.round(Math.hypot(box2.x - box1.x, box2.y - box1.y))
+    }
+
+    let previousDistance: number | null = null
+    let stableSamples = 0
+    await expect.poll(async () => {
+      const distance = await markerDistance()
+      stableSamples =
+        previousDistance !== null && Math.abs(distance - previousDistance) < 1
+          ? stableSamples + 1
+          : 0
+      previousDistance = distance
+      return stableSamples
+    }, { timeout: 10_000, intervals: [100, 100, 200] }).toBeGreaterThanOrEqual(3)
+
+    const initialDistance = await markerDistance()
 
     await page.getByTestId('toggle-itinerary-button').click()
     await page.getByTestId('view-day-spots-day-1').click()
     await expect(page.getByTestId('itinerary-modal')).toHaveCount(0)
 
-    await page.waitForTimeout(600)
+    await expect.poll(markerDistance, { timeout: 10_000 }).toBeGreaterThan(initialDistance)
 
     const viewport = page.viewportSize()!
     const fittedBox1 = await page.getByTitle('★ Belém Tower (Confirmed)').boundingBox()
