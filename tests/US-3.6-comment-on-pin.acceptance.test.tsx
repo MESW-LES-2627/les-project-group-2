@@ -81,14 +81,14 @@ const pin: Pin = {
   isConfirmed: false,
 }
 
-async function openPinComments() {
+async function openPinComments(initialPins = [pin]) {
   render(
     <TripMapContainer
       tripId="trip-1"
       currentUserId="ana-id"
       currentUserEmail="ana@planit.app"
       currentUsername="Ana"
-      initialPins={[pin]}
+      initialPins={initialPins}
     />
   )
   fireEvent.click(await screen.findByTestId('marker-pin-1'))
@@ -180,6 +180,18 @@ describe('US-3.6 Acceptance Tests: Comment on a Pin', () => {
       'You can only delete your own comments.'
     )
     expect(screen.getByTestId('pin-comment-comment-ana')).toBeTruthy()
+  })
+
+  it('starts with an empty comment draft when switching directly to another pin', async () => {
+    await openPinComments([pin, { ...pin, id: 'pin-2', name: 'Castle Visit', comments: [] }])
+    fireEvent.change(screen.getByTestId('pin-comment-input'), {
+      target: { value: 'A draft for Belém Tower' },
+    })
+
+    fireEvent.click(screen.getByTestId('marker-pin-2'))
+    fireEvent.click(screen.getByTestId('toggle-pin-comments'))
+
+    expect(screen.getByTestId<HTMLTextAreaElement>('pin-comment-input').value).toBe('')
   })
 
   it('comments on the demo map stay local and are not sent to the server', async () => {

@@ -155,4 +155,36 @@ describe('US-4.5: Filter Map by Category', () => {
     expect(screen.getByTestId('marker-pin-food-day1')).toBeTruthy()
     expect(screen.getByTestId('marker-pin-food-day2')).toBeTruthy()
   })
+
+  it('reveals a selected timeline marker and clears only the filters that hide it', async () => {
+    render(
+      <TripMapContainer
+        tripId="trip-45"
+        currentUserId="m-1"
+        currentUserEmail="member@planit.app"
+        initialPins={pins}
+        initialItineraryDays={itineraryDays}
+      />
+    )
+
+    await screen.findByTestId('mock-leaflet-map')
+    fireEvent.click(screen.getByTestId('category-filter-food'))
+    fireEvent.click(screen.getByTestId('toggle-itinerary-button'))
+    fireEvent.click(screen.getByTestId('view-day-spots-day-1'))
+    expect(screen.queryByTestId('marker-pin-food-day2')).toBeNull()
+
+    fireEvent.click(screen.getByTestId('toggle-itinerary-button'))
+    fireEvent.click(screen.getByTestId('timeline-view-button'))
+    fireEvent.click(screen.getByTestId('timeline-event-name-pin-food-day2'))
+
+    expect(screen.getByTestId('marker-pin-food-day2')).toBeTruthy()
+    expect(screen.queryByTestId('marker-pin-visit-day1')).toBeNull()
+
+    fireEvent.click(screen.getByTestId('toggle-itinerary-button'))
+    fireEvent.click(screen.getByTestId('timeline-view-button'))
+    fireEvent.click(screen.getByTestId('timeline-event-name-pin-visit-day1'))
+
+    expect(screen.getByTestId('marker-pin-visit-day1')).toBeTruthy()
+    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+  })
 })
