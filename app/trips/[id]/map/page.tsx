@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
 import { TripMapContainer } from '@/components/map/TripMapContainer'
 import { getTripPins } from '@/app/trips/actions/get-trip-pins'
+import { getTripItineraryDays } from '@/app/trips/actions/itinerary'
 
 /**
  * @file app/trips/[id]/map/page.tsx
@@ -93,8 +94,11 @@ async function TripMapContent({ params }: TripMapPageProps) {
 
   const isOrganizer = trip.organizer_id === user.id
   const userEmail = user.email ?? 'member@planit.app'
-  const initialPins = await getTripPins(id)
-  const { username, avatarUrl } = await fetchUserProfile(supabase, user.id)
+  const [initialPins, initialItineraryDays, { username, avatarUrl }] = await Promise.all([
+    getTripPins(id),
+    getTripItineraryDays(id),
+    fetchUserProfile(supabase, user.id),
+  ])
   const cartoApiKey = process.env.NEXT_PUBLIC_CARTO_API_KEY || process.env.CARTO_API_KEY
 
   return (
@@ -107,6 +111,7 @@ async function TripMapContent({ params }: TripMapPageProps) {
         currentUserAvatar={avatarUrl}
         cartoApiKey={cartoApiKey}
         initialPins={initialPins}
+        initialItineraryDays={initialItineraryDays}
         isOrganizer={isOrganizer}
       />
     </main>

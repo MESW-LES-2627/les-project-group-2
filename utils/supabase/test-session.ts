@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { splitEqually } from '@/utils/expenses'
 
 export interface PlanitTestSession {
   user?: { id: string; email?: string } | null
@@ -55,6 +56,18 @@ export interface PlanitTestSession {
     proposed_by: string
     created_at?: string | null
     is_confirmed?: boolean | null
+    itinerary_day_id?: string | null
+    start_time?: string | null
+    itinerary_order?: number | null
+  }>
+  expenses?: Array<{
+    id: string
+    trip_id: string
+    description: string
+    amount_cents: number
+    paid_by: string
+    created_at?: string | null
+    trip_expense_participants: Array<{ user_id: string; share_cents: number }>
   }>
   pinVotes?: Array<{
     id: string
@@ -64,10 +77,19 @@ export interface PlanitTestSession {
     trip_date?: string | null
     created_at?: string | null
   }>
+  pinComments?: Array<{
+    id: string
+    pin_id: string
+    user_id: string
+    author_name: string
+    body: string
+    created_at?: string | null
+  }>
 }
 
 type SessionPin = NonNullable<PlanitTestSession['pins']>[number]
 type SessionPinVote = NonNullable<PlanitTestSession['pinVotes']>[number]
+type SessionPinComment = NonNullable<PlanitTestSession['pinComments']>[number]
 
 type CookieSetter = {
   set: (name: string, value: string, options?: { path?: string }) => void
@@ -215,6 +237,16 @@ function insertPin(data: Record<string, unknown>, session: PlanitTestSession) {
   return pin
 }
 
+function insertPinComment(data: Record<string, unknown>, session: PlanitTestSession) {
+  const comment = {
+    id: `comment-${(session.pinComments?.length ?? 0) + 1}-${Date.now()}`,
+    created_at: new Date().toISOString(),
+    ...data,
+  } as SessionPinComment
+  session.pinComments = [...(session.pinComments ?? []), comment]
+  return comment
+}
+
 function insertPinVote(data: Record<string, unknown>, session: PlanitTestSession) {
   const vote = {
     id: `vote-${(session.pinVotes?.length ?? 0) + 1}-${Date.now()}`,
@@ -231,6 +263,7 @@ const insertHandlers: Record<string, InsertHandler> = {
   trip_members: insertMember,
   pins: insertPin,
   pin_votes: insertPinVote,
+  pin_comments: insertPinComment,
 }
 
 function handleInsert(table: string, data: unknown, session: PlanitTestSession): unknown {
@@ -257,8 +290,18 @@ function findPinVotes(session: PlanitTestSession, filters: Record<string, unknow
   )
 }
 
+function findPinComments(session: PlanitTestSession, filters: Record<string, unknown>) {
+  return (session.pinComments ?? []).filter((comment) =>
+    matchesFilters(comment as unknown as Record<string, unknown>, filters)
+  )
+}
+
 function withPinVotes(session: PlanitTestSession, pin: SessionPin) {
-  return { ...pin, pin_votes: findPinVotes(session, { pin_id: pin.id }) }
+  return {
+    ...pin,
+    pin_votes: findPinVotes(session, { pin_id: pin.id }),
+    pin_comments: findPinComments(session, { pin_id: pin.id }),
+  }
 }
 
 function applyPinUpdate(
@@ -269,7 +312,13 @@ function applyPinUpdate(
 ) {
   if (typeof data !== 'object' || data === null) return
   if (table === 'pins') {
-    findPins(session, filters).forEach((pin) => Object.assign(pin, data))
+    findPins(session, filters).forEach((pin) => {
+      Object.assign(pin, data)
+      if ((data as Record<string, unknown>).itinerary_day_id === null) {
+        pin.start_time = null
+        pin.itinerary_order = null
+      }
+    })
   } else if (table === 'pin_votes') {
     findPinVotes(session, filters).forEach((vote) => Object.assign(vote, data))
   }
@@ -318,6 +367,16 @@ function deletePin(filters: Record<string, unknown>, session: PlanitTestSession)
   session.pinVotes = (session.pinVotes ?? []).filter(
     (vote) => !removedIds.has(vote.pin_id)
   )
+  session.pinComments = (session.pinComments ?? []).filter(
+    (comment) => !removedIds.has(comment.pin_id)
+  )
+}
+
+function deletePinComment(filters: Record<string, unknown>, session: PlanitTestSession) {
+  const removedIds = new Set(findPinComments(session, filters).map((comment) => comment.id))
+  session.pinComments = (session.pinComments ?? []).filter(
+    (comment) => !removedIds.has(comment.id)
+  )
 }
 
 function deleteVote(filters: Record<string, unknown>, session: PlanitTestSession) {
@@ -334,6 +393,7 @@ const deleteHandlers: Record<string, DeleteHandler> = {
   trip_date_windows: deleteWindow,
   pins: deletePin,
   pin_votes: deleteVote,
+  pin_comments: deletePinComment,
 }
 
 function handleDeleteAction(
@@ -382,6 +442,8 @@ function getTableData(table: string, session: PlanitTestSession, userId?: string
     trip_availability: session.availabilities,
     pins: (session.pins ?? []).map((pin) => withPinVotes(session, pin)),
     pin_votes: session.pinVotes,
+    pin_comments: session.pinComments,
+    trip_expenses: session.expenses,
   }
   return map[table] ?? []
 }
@@ -415,8 +477,89 @@ function handleRpcUnlockTripDates(session: PlanitTestSession, syncCookie: () => 
     trip.locked_start_date = null
     trip.locked_end_date = null
     session.itineraryDays = []
+    session.pins = (session.pins ?? []).map((pin) => ({
+      ...pin,
+      itinerary_day_id: null,
+      start_time: null,
+      itinerary_order: null,
+    }))
     syncCookie()
   }
+  return { data: null, error: null }
+}
+
+function expenseError(message: string) {
+  return { data: null, error: { code: 'P0001', message } }
+}
+
+function canManageSessionExpense(
+  session: PlanitTestSession,
+  expense: { paid_by: string; trip_id: string },
+  userId: string | undefined
+) {
+  const trip = session.trips?.find((t) => t.id === expense.trip_id)
+  return expense.paid_by === userId || trip?.organizer_id === userId
+}
+
+function buildExpenseValues(args: Record<string, unknown> | undefined) {
+  const participants = splitEqually(
+    args?.p_amount_cents as number,
+    (args?.p_participants as string[] | undefined) ?? []
+  ).map((share) => ({ user_id: share.userId, share_cents: share.shareCents }))
+
+  return {
+    description: args?.p_description as string,
+    amount_cents: args?.p_amount_cents as number,
+    paid_by: args?.p_paid_by as string,
+    trip_expense_participants: participants,
+  }
+}
+
+function handleRpcSaveExpense(
+  session: PlanitTestSession,
+  args: Record<string, unknown> | undefined,
+  userId: string | undefined,
+  syncCookie: () => void
+) {
+  const values = buildExpenseValues(args)
+  const expenses = (session.expenses = session.expenses ?? [])
+  const expenseId = args?.p_expense_id as string | null
+
+  if (!expenseId) {
+    expenses.push({
+      id: `expense-${expenses.length + 1}-${Date.now()}`,
+      trip_id: args?.p_trip_id as string,
+      created_at: new Date().toISOString(),
+      ...values,
+    })
+  } else {
+    const existing = expenses.find((e) => e.id === expenseId)
+    if (!existing) return expenseError('The expense does not exist.')
+    if (!canManageSessionExpense(session, existing, userId)) {
+      return expenseError('Only the payer or the organizer can edit this expense.')
+    }
+    Object.assign(existing, values)
+  }
+
+  syncCookie()
+  return { data: null, error: null }
+}
+
+function handleRpcDeleteExpense(
+  session: PlanitTestSession,
+  args: Record<string, unknown> | undefined,
+  userId: string | undefined,
+  syncCookie: () => void
+) {
+  const existing = (session.expenses ?? []).find((e) => e.id === args?.p_expense_id)
+  if (!existing) return expenseError('The expense does not exist.')
+
+  if (!canManageSessionExpense(session, existing, userId)) {
+    return expenseError('Only the payer or the organizer can delete this expense.')
+  }
+
+  session.expenses = (session.expenses ?? []).filter((e) => e.id !== existing.id)
+  syncCookie()
   return { data: null, error: null }
 }
 
@@ -550,11 +693,23 @@ export function buildTestSupabaseClient(session: PlanitTestSession, cookieStore?
             },
             trip_members: () => handleTripMembersSingle(session, filters),
             trip_date_windows: () => handleTripDateWindowsQuery(session, filters, query._action, syncCookie),
+            trip_itinerary_days: () => {
+              const dayId = filters['id'] as string | undefined
+              const tripId = filters['trip_id'] as string | undefined
+              const found = (session.itineraryDays ?? []).find(
+                (d) => (!dayId || d.id === dayId) && (!tripId || d.trip_id === tripId)
+              )
+              return { data: found ?? null, error: null }
+            },
             pins: () => {
               const inserted = query._inserted as SessionPin | undefined
               const found = inserted ?? findPins(session, filters)[0] ?? null
               return { data: found ? withPinVotes(session, found) : null, error: null }
             },
+            pin_comments: () => ({
+              data: (query._inserted as SessionPinComment | undefined) ?? findPinComments(session, filters)[0] ?? null,
+              error: null,
+            }),
           }
           const handler = handlers[table]
           return handler ? handler() : { data: null, error: null }
@@ -566,12 +721,24 @@ export function buildTestSupabaseClient(session: PlanitTestSession, cookieStore?
             trips: () => handleTripsMaybeSingle(session, filters),
             trip_members: () => handleTripMembersMaybeSingle(session, filters, query._action, syncCookie),
             trip_date_windows: () => handleTripDateWindowsQuery(session, filters, query._action, syncCookie),
+            trip_itinerary_days: () => {
+              const dayId = filters['id'] as string | undefined
+              const tripId = filters['trip_id'] as string | undefined
+              const found = (session.itineraryDays ?? []).find(
+                (d) => (!dayId || d.id === dayId) && (!tripId || d.trip_id === tripId)
+              )
+              return { data: found ?? null, error: null }
+            },
             pins: () => {
               const found = findPins(session, filters)[0] ?? null
               return { data: found ? withPinVotes(session, found) : null, error: null }
             },
             pin_votes: () => ({
               data: findPinVotes(session, filters)[0] ?? null,
+              error: null,
+            }),
+            pin_comments: () => ({
+              data: findPinComments(session, filters)[0] ?? null,
               error: null,
             }),
           }
@@ -616,6 +783,8 @@ export function buildTestSupabaseClient(session: PlanitTestSession, cookieStore?
             data = findPins(session, filters).map((pin) => withPinVotes(session, pin))
           } else if (table === 'pin_votes') {
             data = findPinVotes(session, filters)
+          } else if (table === 'pin_comments') {
+            data = findPinComments(session, filters)
           }
           const result = { data, error: null }
           return Promise.resolve(onfulfilled ? onfulfilled(result) : result)
@@ -641,6 +810,12 @@ export function buildTestSupabaseClient(session: PlanitTestSession, cookieStore?
       }
       if (fn === 'unlock_trip_dates') {
         return handleRpcUnlockTripDates(session, syncCookie)
+      }
+      if (fn === 'save_trip_expense') {
+        return handleRpcSaveExpense(session, args, user?.id, syncCookie)
+      }
+      if (fn === 'delete_trip_expense') {
+        return handleRpcDeleteExpense(session, args, user?.id, syncCookie)
       }
       if (fn === 'promote_to_organizer') {
         return handleRpcPromoteToOrganizer(session, args, syncCookie)

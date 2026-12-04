@@ -21,12 +21,23 @@ const PIN_SELECT = `
   proposed_by,
   created_at,
   is_confirmed,
+  itinerary_day_id,
+  start_time,
+  itinerary_order,
   pin_votes (
     id,
     pin_id,
     user_id,
     user_email,
     trip_date,
+    created_at
+  ),
+  pin_comments (
+    id,
+    pin_id,
+    user_id,
+    author_name,
+    body,
     created_at
   )
 `

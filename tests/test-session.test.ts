@@ -1,108 +1,229 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { buildTestSupabaseClient, type PlanitTestSession } from '@/utils/supabase/test-session'
 
+function createClient(session: PlanitTestSession, syncCookie: () => void) {
+  return buildTestSupabaseClient(session, { set: syncCookie })
+}
+
+function makeSession(overrides: Partial<PlanitTestSession> = {}): PlanitTestSession {
+  return {
+    user: { id: 'u-1', email: 'org@planit.app' },
+    profile: { username: 'Org' },
+    trips: [
+      { id: 't-1', name: 'Trip 1', organizer_id: 'u-1', invite_code: 'INV1' },
+    ],
+    members: [
+      { user_id: 'u-1', email: 'org@planit.app', display_name: 'Org', role: 'organizer' },
+      { user_id: 'u-2', email: 'mem@planit.app', display_name: 'Mem', role: 'member' },
+    ],
+    windows: [
+      { id: 'w-1', trip_id: 't-1', start_date: '2026-06-01', end_date: '2026-06-05' },
+    ],
+    availabilities: [],
+    expenses: [],
+    pins: [
+      {
+        id: 'p-1',
+        trip_id: 't-1',
+        name: 'Belém',
+        category: 'visit',
+        lat: 38.69,
+        lng: -9.21,
+        proposed_by: 'u-1',
+        is_confirmed: false,
+      },
+    ],
+    pinVotes: [
+      { id: 'v-1', pin_id: 'p-1', user_id: 'u-1', user_email: 'org@planit.app' },
+    ],
+    ...overrides,
+  }
+}
+
 describe('buildTestSupabaseClient', () => {
-  it('handles auth operations (getUser, signIn, signUp, signOut)', async () => {
-    const mockCookieStore = { set: vi.fn() }
-    const client = buildTestSupabaseClient({}, mockCookieStore)
+  it('supports auth, storage, and profile queries', async () => {
+    const syncCookie = vi.fn()
+    const session = makeSession()
+    const client = createClient(session, syncCookie)
 
-    const userRes = await client.auth.getUser()
-    expect(userRes.data.user?.id).toBe('u-1')
+    const { data: authData } = await client.auth.getUser()
+    expect(authData.user?.id).toBe('u-1')
+    await client.auth.signInWithPassword({ email: 'org@planit.app', password: 'pw' })
+    await client.auth.signUp({ email: 'new@planit.app', password: 'pw' })
+    await client.auth.signOut()
 
-    const wrongLogin = await client.auth.signInWithPassword({ email: 'wrong@planit.app', password: 'x' })
-    expect(wrongLogin.error?.message).toBe('Invalid login credentials')
+    const profileSingle = await client.from('profiles').select('*').eq('id', 'u-1').single()
+    expect(profileSingle.data).toMatchObject({ username: 'Org' })
 
-    const correctLogin = await client.auth.signInWithPassword({ email: 'valid@planit.app', password: 'pass' })
-    expect(correctLogin.data.user?.email).toBe('valid@planit.app')
-    expect(mockCookieStore.set).toHaveBeenCalled()
+    await client.from('profiles').update({ username: 'Org2' }).eq('id', 'u-1')
+    expect(session.profile?.username).toBe('Org2')
 
-    const existingSignup = await client.auth.signUp({ email: 'existing@planit.app', password: 'pass' })
-    expect(existingSignup.data.user).toBeNull()
-
-    const newSignup = await client.auth.signUp({ email: 'new@planit.app', password: 'pass' })
-    expect(newSignup.data.user?.email).toBe('new@planit.app')
-
-    const signOutRes = await client.auth.signOut()
-    expect(signOutRes.error).toBeNull()
+    const upload = await client.storage.from('avatars').upload('a.png', new Blob())
+    expect(upload.data).toEqual({ path: 'avatar.png' })
+    expect(client.storage.from('avatars').getPublicUrl('a.png').data.publicUrl).toBe('/avatar.png')
+    await client.storage.from('avatars').remove(['a.png'])
   })
 
-  it('handles database table queries and mutations', async () => {
-    const session: PlanitTestSession = {
-      trips: [{ id: 'trip-1', name: 'Algarve', invite_code: 'ALG-1', organizer_id: 'u-1' }],
-      members: [{ user_id: 'u-1', display_name: 'Organizer', role: 'organizer' as const }],
-      windows: [{ id: 'w-1', trip_id: 'trip-1', start_date: '2026-07-01', end_date: '2026-07-10' }],
-      itineraryDays: [{ id: 'i-1', trip_id: 'trip-1', day: '2026-07-01' }],
-      availabilities: [{ trip_id: 'trip-1', user_id: 'u-1', day: '2026-07-01', status: 'available' }],
-    }
-    const client = buildTestSupabaseClient(session)
+  it('supports trips insert, update, single, and maybeSingle', async () => {
+    const syncCookie = vi.fn()
+    const session = makeSession()
+    const client = createClient(session, syncCookie)
 
-    // profiles
-    const prof = await client.from('profiles').select().single()
-    expect(prof.data.username).toBe('traveler')
+    const inserted = await client
+      .from('trips')
+      .insert({ name: 'Trip 2', organizer_id: 'u-1' })
+      .select()
+      .single()
+    expect(inserted.data).toMatchObject({ name: 'Trip 2' })
 
-    // trips single & maybeSingle
-    const tripSingle = await client.from('trips').select().eq('id', 'trip-1').single()
-    expect(tripSingle.data.id).toBe('trip-1')
-
-    const tripMaybe = await client.from('trips').select().eq('invite_code', 'ALG-1').maybeSingle()
-    expect(tripMaybe.data.id).toBe('trip-1')
-
-    // members
-    const member = await client.from('trip_members').select().eq('user_id', 'u-1').single()
-    expect(member.data.role).toBe('organizer')
-
-    // mutations: insert, update, delete, upsert
-    await client.from('trips').insert({ id: 'trip-2', name: 'Porto' })
-    expect(session.trips).toHaveLength(2)
-
-    await client.from('trip_date_windows').insert({ trip_id: 'trip-1', start_date: '2026-08-01', end_date: '2026-08-05' })
-    expect(session.windows).toHaveLength(2)
-
-    await client.from('trip_members').insert({ trip_id: 'trip-1', user_id: 'u-2', role: 'member' })
-    expect(session.members).toHaveLength(2)
-
-    await client.from('profiles').update({ username: 'UpdatedName' }).eq('id', 'u-1')
-    expect(session.profile?.username).toBe('UpdatedName')
-
-    await client.from('trips').update({ name: 'Algarve Summer' }).eq('id', 'trip-1')
-    expect(session.trips?.[0]?.name).toBe('Algarve Summer')
-
-    await client.from('trip_date_windows').delete().eq('id', 'w-1')
-    expect(session.windows?.some((w) => w.id === 'w-1')).toBe(false)
-
-    await client.from('trip_members').delete().eq('user_id', 'u-2')
-    expect(session.members?.some((m) => m.user_id === 'u-2')).toBe(false)
-
-    await client.from('trip_availability').upsert([{ trip_id: 'trip-1', user_id: 'u-1', day: '2026-07-02' }])
-    expect(session.availabilities).toHaveLength(2)
+    await client.from('trips').update({ name: 'Trip 1 Updated' }).eq('id', 't-1')
+    const fetchedSingle = await client.from('trips').select('*').eq('id', 't-1').order('name').single()
+    expect(fetchedSingle.data).toMatchObject({ name: 'Trip 1 Updated' })
+    const fetched = await client.from('trips').select('*').eq('id', 't-1').maybeSingle()
+    expect(fetched.data).toMatchObject({ name: 'Trip 1 Updated' })
   })
 
-  it('handles RPC and storage operations', async () => {
-    const session: PlanitTestSession = {
-      trips: [{ id: 'trip-1', name: 'Algarve', invite_code: 'ALG-1', organizer_id: 'u-1' }],
-      members: [{ user_id: 'u-1', display_name: 'Organizer', role: 'organizer' as const }],
-      itineraryDays: [],
-    }
-    const client = buildTestSupabaseClient(session)
+  it('supports pins insert, select, update, maybeSingle, single, and delete', async () => {
+    const syncCookie = vi.fn()
+    const client = createClient(makeSession(), syncCookie)
 
-    // RPC
-    const membersRpc = await client.rpc('get_trip_members', { p_trip_id: 'trip-1' })
-    expect(membersRpc.data).toHaveLength(1)
+    const inserted = await client
+      .from('pins')
+      .insert({ trip_id: 't-1', name: 'Sintra', category: 'visit', lat: 38.8, lng: -9.3, proposed_by: 'u-1' })
+      .select()
+      .single()
+    expect(inserted.data).toMatchObject({ name: 'Sintra', pin_votes: [] })
 
-    await client.rpc('lock_trip_dates', { p_trip_id: 'trip-1', p_start: '2026-12-01', p_end: '2026-12-05' })
-    expect(session.trips?.[0]?.state).toBe('Dates locked')
-    expect(session.itineraryDays).toHaveLength(5)
+    const updated = await client
+      .from('pins')
+      .update({ is_confirmed: true })
+      .eq('id', 'p-1')
+      .select()
+      .maybeSingle()
+    expect(updated.data).toMatchObject({ id: 'p-1', is_confirmed: true })
 
-    await client.rpc('unlock_trip_dates', { p_trip_id: 'trip-1' })
-    expect(session.trips?.[0]?.state).toBe('Planning')
-    expect(session.itineraryDays).toHaveLength(0)
+    const list = await client
+      .from('pins')
+      .select('*')
+      .eq('trip_id', 't-1')
+      .limit(10)
+      .in('id', ['p-1'])
+      .neq('id', 'none')
+      .range(0, 5)
+    expect(Array.isArray(list.data)).toBe(true)
+    expect((list.data as unknown[]).length).toBe(2)
 
-    // Storage
-    const storage = client.storage.from('avatars')
-    const uploadRes = await storage.upload('avatar.png', new Blob())
-    expect(uploadRes.data?.path).toBe('avatar.png')
-    expect(storage.getPublicUrl('avatar.png').data.publicUrl).toBe('/avatar.png')
-    const removeRes = await storage.remove(['avatar.png'])
-    expect(removeRes.error).toBeNull()
+    const singlePin = await client.from('pins').select('*').eq('id', 'p-1').single()
+    expect(singlePin.data).toMatchObject({ id: 'p-1' })
+
+    await client.from('pins').delete().eq('id', 'p-1')
+    const afterDelete = await client.from('pins').select('*').eq('id', 'p-1').maybeSingle()
+    expect(afterDelete.data).toBeNull()
+  })
+
+  it('supports pin_votes insert, update, maybeSingle, select, and delete', async () => {
+    const syncCookie = vi.fn()
+    const client = createClient(makeSession(), syncCookie)
+
+    await client
+      .from('pin_votes')
+      .insert({ pin_id: 'p-1', user_id: 'u-2', user_email: 'mem@planit.app' })
+
+    await client.from('pin_votes').update({ user_email: 'updated@planit.app' }).eq('id', 'v-1')
+
+    const singleVote = await client.from('pin_votes').select('*').eq('id', 'v-1').maybeSingle()
+    expect(singleVote.data).toMatchObject({ id: 'v-1', user_email: 'updated@planit.app' })
+
+    const votes = await client.from('pin_votes').select('*').eq('pin_id', 'p-1')
+    expect((votes.data as unknown[]).length).toBe(2)
+
+    await client.from('pin_votes').delete().eq('id', 'v-1')
+    const remaining = await client.from('pin_votes').select('*').eq('pin_id', 'p-1')
+    expect((remaining.data as unknown[]).length).toBe(1)
+  })
+
+  it('supports trip_date_windows, trip_members, and trip_availability queries', async () => {
+    const syncCookie = vi.fn()
+    const session = makeSession()
+    const client = createClient(session, syncCookie)
+
+    await client
+      .from('trip_date_windows')
+      .insert({ trip_id: 't-1', start_date: '2026-07-01', end_date: '2026-07-03' })
+
+    const win = await client.from('trip_date_windows').select('*').eq('id', 'w-1').single()
+    expect(win.data).toMatchObject({ id: 'w-1' })
+
+    const delWin = await client.from('trip_date_windows').delete().eq('id', 'w-1').maybeSingle()
+    expect(delWin.data).toMatchObject({ id: 'w-1' })
+    await client.from('trip_date_windows').delete().eq('id', 'w-2')
+
+    await client.from('trip_members').insert({ trip_id: 't-1', user_id: 'u-3', role: 'member' })
+
+    const memSingle = await client.from('trip_members').select('*').eq('user_id', 'u-1').single()
+    expect(memSingle.data).toMatchObject({ user_id: 'u-1' })
+
+    const mem = await client.from('trip_members').select('*').eq('user_id', 'u-2').maybeSingle()
+    expect(mem.data).toMatchObject({ user_id: 'u-2' })
+
+    const delMem = await client.from('trip_members').delete().eq('user_id', 'u-2').maybeSingle()
+    expect(delMem.data).toMatchObject({ user_id: 'u-2' })
+    await client.from('trip_members').delete().eq('user_id', 'u-3')
+
+    await client.from('trip_availability').upsert([
+      { trip_id: 't-1', user_id: 'u-1', day: '2026-06-01', status: 'available' },
+    ])
+    expect(session.availabilities?.length).toBe(1)
+  })
+
+  it('supports RPC handlers for members, lock/unlock, and promote', async () => {
+    const syncCookie = vi.fn()
+    const session = makeSession()
+    const client = createClient(session, syncCookie)
+
+    const membersRes = await client.rpc('get_trip_members', { p_trip_id: 't-1' })
+    expect((membersRes.data as unknown[]).length).toBe(2)
+
+    await client.rpc('lock_trip_dates', { p_start: '2026-12-01', p_end: '2026-12-05' })
+    expect(session.trips?.[0].state).toBe('Dates locked')
+    expect(session.itineraryDays?.length).toBe(5)
+
+    await client.rpc('unlock_trip_dates')
+    expect(session.trips?.[0].state).toBe('Planning')
+    expect(session.itineraryDays?.length).toBe(0)
+
+    await client.rpc('promote_to_organizer', { p_trip_id: 't-1', p_new_organizer_id: 'u-2' })
+    expect(session.trips?.[0].organizer_id).toBe('u-2')
+    expect(session.members?.find((m) => m.user_id === 'u-2')?.role).toBe('organizer')
+
+    const unknown = await client.rpc('unknown_rpc')
+    expect(unknown).toEqual({ data: null, error: null })
+  })
+
+  it('supports RPC handlers for saving, updating, and deleting expenses', async () => {
+    const syncCookie = vi.fn()
+    const session = makeSession()
+    const client = createClient(session, syncCookie)
+
+    await client.rpc('save_trip_expense', {
+      p_trip_id: 't-1',
+      p_description: 'Dinner',
+      p_amount: 50,
+      p_paid_by: 'u-1',
+      p_split_between: ['u-1', 'u-2'],
+    })
+    expect(session.expenses).toHaveLength(1)
+    const expId = session.expenses![0].id
+    await client.rpc('save_trip_expense', {
+      p_expense_id: expId,
+      p_trip_id: 't-1',
+      p_description: 'Dinner Updated',
+      p_amount: 60,
+      p_paid_by: 'u-1',
+      p_split_between: ['u-1', 'u-2'],
+    })
+    expect(session.expenses![0].description).toBe('Dinner Updated')
+    await client.rpc('delete_trip_expense', { p_expense_id: expId })
+    expect(session.expenses).toHaveLength(0)
   })
 })

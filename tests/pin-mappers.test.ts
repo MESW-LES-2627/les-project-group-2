@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   mapPinRow,
+  mapPinCommentRow,
   mapPinRows,
   mapPinVoteRow,
   toPinCategory,
@@ -28,7 +29,7 @@ describe('pin-mappers', () => {
     name: 'Torre de Belém',
     description: 'Iconic tower',
     date: '2026-11-15',
-    category: 'sightseeing',
+    category: 'visit',
     lat: 38.6916,
     lng: -9.216,
     proposed_by: 'organizer@planit.app',
@@ -39,8 +40,15 @@ describe('pin-mappers', () => {
 
   it('normalises supported and unsupported categories', () => {
     expect(toPinCategory('food')).toBe('food')
-    expect(toPinCategory('unknown')).toBe('other')
-    expect(toPinCategory(null)).toBe('other')
+    expect(toPinCategory('meeting_point')).toBe('meeting_point')
+    expect(toPinCategory('unknown')).toBe('visit')
+    expect(toPinCategory(null)).toBe('visit')
+  })
+
+  it('maps the categories used before US-3.4 to the closest current one', () => {
+    expect(toPinCategory('sightseeing')).toBe('visit')
+    expect(toPinCategory('lodging')).toBe('stay')
+    expect(toPinCategory('other')).toBe('visit')
   })
 
   it('maps a vote row', () => {
@@ -61,7 +69,7 @@ describe('pin-mappers', () => {
       name: 'Torre de Belém',
       description: 'Iconic tower',
       date: '2026-11-15',
-      category: 'sightseeing',
+      category: 'visit',
       lat: 38.6916,
       lng: -9.216,
       proposedBy: 'organizer@planit.app',
@@ -76,8 +84,68 @@ describe('pin-mappers', () => {
           createdAt: '2026-11-01T00:00:00Z',
         },
       ],
+      comments: [],
       isConfirmed: true,
+      itineraryDayId: null,
+      startTime: null,
+      itineraryOrder: null,
     })
+  })
+
+  it('maps startTime and itineraryOrder only when assigned to an itinerary day', () => {
+    const assigned = mapPinRow({
+      ...pinRow,
+      itinerary_day_id: 'day-1',
+      start_time: '09:30',
+      itinerary_order: 2,
+    })
+    expect(assigned.itineraryDayId).toBe('day-1')
+    expect(assigned.startTime).toBe('09:30')
+    expect(assigned.itineraryOrder).toBe(2)
+
+    const unassigned = mapPinRow({
+      ...pinRow,
+      itinerary_day_id: null,
+      start_time: '09:30',
+      itinerary_order: 2,
+    })
+    expect(unassigned.startTime).toBeNull()
+    expect(unassigned.itineraryOrder).toBeNull()
+  })
+
+  it('maps a comment row', () => {
+    expect(
+      mapPinCommentRow({
+        id: 'c-1',
+        pin_id: 'pin-1',
+        user_id: 'user-1',
+        author_name: 'Ana',
+        body: 'Looks great',
+        created_at: '2026-11-20T10:00:00Z',
+      })
+    ).toEqual({
+      id: 'c-1',
+      pinId: 'pin-1',
+      userId: 'user-1',
+      authorName: 'Ana',
+      body: 'Looks great',
+      createdAt: '2026-11-20T10:00:00Z',
+    })
+    expect(
+      mapPinCommentRow({ id: 'c-2', pin_id: 'pin-1', user_id: 'user-1', author_name: 'Ana', body: 'Hi' }).createdAt
+    ).toBe('')
+  })
+
+  it('maps the comments of a pin from the oldest to the newest', () => {
+    const mapped = mapPinRow({
+      ...pinRow,
+      pin_comments: [
+        { id: 'c-new', pin_id: 'pin-1', user_id: 'u', author_name: 'Bruno', body: 'Second', created_at: '2026-11-21T10:00:00Z' },
+        { id: 'c-old', pin_id: 'pin-1', user_id: 'u', author_name: 'Ana', body: 'First', created_at: '2026-11-20T10:00:00Z' },
+      ],
+    })
+
+    expect(mapped.comments?.map((comment) => comment.id)).toEqual(['c-old', 'c-new'])
   })
 
   it('applies defaults for optional fields and missing votes', () => {
@@ -91,10 +159,11 @@ describe('pin-mappers', () => {
       proposed_by: 'member@planit.app',
     })
 
-    expect(mapped.category).toBe('other')
+    expect(mapped.category).toBe('visit')
     expect(mapped.description).toBeUndefined()
     expect(mapped.date).toBeUndefined()
     expect(mapped.votes).toEqual([])
+    expect(mapped.comments).toEqual([])
     expect(mapped.isConfirmed).toBe(false)
     expect(mapped.createdAt).toBe('')
   })

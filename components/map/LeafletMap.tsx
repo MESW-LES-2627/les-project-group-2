@@ -14,6 +14,7 @@ import {
   PORTUGAL_DEFAULT_CENTER,
   PORTUGAL_DEFAULT_ZOOM,
   getCategoryColor,
+  getCategoryIcon,
   getCartoTileUrl,
   getPinVoteCount,
 } from '@/types/map'
@@ -29,6 +30,7 @@ interface LeafletMapProps {
   layerId: string
   apiKey?: string
   flyToTarget: FlyToTarget | null
+  fitBoundsTarget?: Array<[number, number]> | null
   onMapClick: (lat: number, lng: number) => void
   onPinClick: (pin: Pin) => void
 }
@@ -41,6 +43,7 @@ interface LeafletMapProps {
  */
 function createPinIcon(category: Pin['category'], isConfirmed = false): L.DivIcon {
   const color = getCategoryColor(category)
+  const icon = getCategoryIcon(category)
   if (isConfirmed) {
     return L.divIcon({
       className: 'custom-pin-marker confirmed-pin-marker',
@@ -62,11 +65,9 @@ function createPinIcon(category: Pin['category'], isConfirmed = false): L.DivIco
           <div style="
             transform: rotate(45deg);
             color: #ffffff;
-            font-size: 13px;
-            font-weight: bold;
+            font-size: 15px;
             line-height: 1;
-            text-shadow: 0 1px 2px rgba(0,0,0,0.6);
-          ">★</div>
+          ">${icon}</div>
         </div>
       `,
       iconSize: [36, 36],
@@ -94,11 +95,9 @@ function createPinIcon(category: Pin['category'], isConfirmed = false): L.DivIco
       ">
         <div style="
           transform: rotate(45deg);
-          width: 8px;
-          height: 8px;
-          background-color: white;
-          border-radius: 50%;
-        "></div>
+          font-size: 14px;
+          line-height: 1;
+        ">${icon}</div>
       </div>
     `,
     iconSize: [32, 32],
@@ -116,6 +115,7 @@ export default function LeafletMap({
   layerId,
   apiKey,
   flyToTarget,
+  fitBoundsTarget = null,
   onMapClick,
   onPinClick,
 }: LeafletMapProps) {
@@ -230,6 +230,22 @@ export default function LeafletMap({
       easeLinearity: 0.25,
     })
   }, [flyToTarget])
+
+  // Adapt map zoom/bounds to fit a set of pins (e.g. when viewing a single itinerary day)
+  useEffect(() => {
+    const map = mapInstanceRef.current
+    if (!map || !fitBoundsTarget || fitBoundsTarget.length === 0) return
+
+    if (fitBoundsTarget.length === 1) {
+      map.flyTo(fitBoundsTarget[0], 15, { duration: 1.2 })
+      return
+    }
+
+    map.fitBounds(L.latLngBounds(fitBoundsTarget), {
+      padding: [64, 64],
+      maxZoom: 15,
+    })
+  }, [fitBoundsTarget])
 
   return <div ref={mapContainerRef} className="w-full h-full min-h-screen bg-slate-900" />
 }
