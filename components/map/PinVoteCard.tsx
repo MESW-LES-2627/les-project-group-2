@@ -194,6 +194,7 @@ function PinCommentsSection({
 
   return (
     <PinComments
+      key={pin.id}
       comments={pin.comments ?? []}
       currentUserId={currentUserId}
       onAdd={(body) => onAddComment(pin.id, body)}

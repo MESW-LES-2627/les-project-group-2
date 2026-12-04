@@ -848,6 +848,12 @@ export function TripMapContainer({
         onViewDaySpots={handleViewDaySpots}
         onViewAllDays={handleViewAllDays}
         onSelectPin={(pin) => {
+          if (activeItineraryDayId && pin.itineraryDayId !== activeItineraryDayId) {
+            setActiveItineraryDayId(null)
+          }
+          if (selectedCategories.length > 0 && !selectedCategories.includes(pin.category)) {
+            handleClearCategories()
+          }
           setIsItineraryOpen(false)
           handleSelectConfirmedPin(pin)
         }}
