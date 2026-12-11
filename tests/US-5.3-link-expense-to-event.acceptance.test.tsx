@@ -48,7 +48,7 @@ describe('US-5.3: Link an expense to an itinerary event', () => {
     })
     expect('expense' in validNoEvent).toBe(true)
     if ('expense' in validNoEvent) {
-      expect(validNoEvent.expense.pinId).toBeUndefined()
+      expect(validNoEvent.expense.pinId).toBeNull()
     }
 
     const mapped = mapExpenseRows([

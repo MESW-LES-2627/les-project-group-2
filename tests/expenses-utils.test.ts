@@ -112,6 +112,7 @@ describe('validateExpense', () => {
         amountCents: 1250,
         paidBy: 'ana',
         participants: ['ana', 'bruno'],
+        pinId: null,
       },
     })
   })
