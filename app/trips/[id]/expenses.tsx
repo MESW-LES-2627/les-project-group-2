@@ -6,11 +6,13 @@
  */
 
 import { useState, useTransition } from 'react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { deleteExpense, saveExpense } from '@/app/trips/actions/expenses'
 import {
   MAX_DESCRIPTION_LENGTH,
   canManageExpense,
   formatCents,
+  getMemberExpenseHistory,
   type Expense,
 } from '@/utils/expenses'
 
@@ -291,9 +293,11 @@ export function Expenses({ tripId, members, expenses, currentUserId, isOrganizer
   const [form, setForm] = useState<FormState>(() => emptyForm(members, currentUserId))
   const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [isMyExpensesOpen, setIsMyExpensesOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
 
   const names = new Map(members.map((member) => [member.user_id, member.display_name]))
+  const myHistory = getMemberExpenseHistory(expenses, currentUserId)
 
   const reset = () => {
     setForm(emptyForm(members, currentUserId))
@@ -371,6 +375,82 @@ export function Expenses({ tripId, members, expenses, currentUserId, isOrganizer
           ))}
         </ul>
       )}
+
+      <div data-testid="my-expenses-subsection" className="mt-6 border-t border-gray-100 pt-5">
+        <button
+          type="button"
+          data-testid="my-expenses-toggle"
+          aria-expanded={isMyExpensesOpen}
+          onClick={() => setIsMyExpensesOpen((open) => !open)}
+          className="flex w-full items-center justify-between rounded-2xl border border-gray-200 bg-gray-50 px-5 py-3.5 text-left transition hover:border-gray-300 hover:bg-gray-100"
+        >
+          <span className="text-base font-semibold text-gray-900">My expenses</span>
+          {isMyExpensesOpen ? (
+            <ChevronUp className="h-5 w-5 text-gray-500" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-5 w-5 text-gray-500" aria-hidden="true" />
+          )}
+        </button>
+
+        {isMyExpensesOpen && (
+          <div data-testid="my-expenses-panel" className="mt-4 rounded-2xl border border-gray-100 bg-gray-50/60 p-5">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl bg-white p-4 shadow-xs">
+                <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Total I paid</p>
+                <p data-testid="my-expenses-total-paid" className="mt-1 text-lg font-bold text-gray-900">
+                  {formatCents(myHistory.totalPaidCents)}
+                </p>
+              </div>
+              <div className="rounded-xl bg-white p-4 shadow-xs">
+                <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Total of my shares</p>
+                <p data-testid="my-expenses-total-shares" className="mt-1 text-lg font-bold text-blue-800">
+                  {formatCents(myHistory.totalShareCents)}
+                </p>
+              </div>
+            </div>
+
+            {myHistory.items.length === 0 ? (
+              <p data-testid="my-expenses-empty" className="mt-4 text-sm text-gray-500">
+                You have not paid or taken part in any expenses yet.
+              </p>
+            ) : (
+              <ul data-testid="my-expenses-list" className="mt-4 divide-y divide-gray-200">
+                {myHistory.items.map(({ expense, myShareCents, paidByMe }) => {
+                  const date = formatDate(expense.createdAt)
+                  return (
+                    <li
+                      key={expense.id}
+                      data-testid={`my-expense-${expense.id}`}
+                      className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium text-gray-900">{expense.description}</p>
+                        <p className="text-xs text-gray-500">
+                          {date || 'No date'} · {paidByMe ? 'Paid by you' : `Paid by ${names.get(expense.paidBy) ?? 'A former member'}`}
+                        </p>
+                      </div>
+                      <div className="flex items-baseline gap-4 sm:text-right">
+                        <div>
+                          <p className="text-xs text-gray-500">Amount</p>
+                          <p data-testid="my-expense-amount" className="text-sm font-semibold text-gray-900">
+                            {formatCents(expense.amountCents)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-gray-500">My share</p>
+                          <p data-testid="my-expense-share" className="text-sm font-semibold text-blue-800">
+                            {formatCents(myShareCents)}
+                          </p>
+                        </div>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
     </section>
   )
 }
