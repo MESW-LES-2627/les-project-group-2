@@ -161,6 +161,9 @@ describe('Trip workspace page', () => {
                 if (table === 'trip_availability') return availabilityQuery
                 if (table === 'trip_itinerary_days') return itineraryQuery
                 if (table === 'trip_expenses') return expensesQuery
+                if (table === 'trip_member_preferences') {
+                    return {select: () => ({eq: async () => ({data: [], error: null})})}
+                }
                 return query
             }),
             rpc: getTripMembers,

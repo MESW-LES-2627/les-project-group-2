@@ -13,11 +13,13 @@ import {AvailabilityCalendar} from './availability-calendar'
 import {LockDates} from './lock-dates'
 import {Expenses} from './expenses'
 import {Balances} from './balances'
+import {MemberPreferences} from './member-preferences'
 import {PromoteToOrganizerButton} from './promote-member-button'
 import type {DateWindow} from '@/utils/date-windows'
 import {buildAvailabilityCalendar, type AvailabilityRow} from '@/utils/availability'
 import {groupAvailableByDay} from '@/utils/best-dates'
 import {mapExpenseRows, type Expense, type ExpenseRow} from '@/utils/expenses'
+import type {MemberPreference} from '@/utils/member-preferences'
 
 type TripWorkspacePageProps = {
     params: Promise<{ id: string }>
@@ -535,6 +537,7 @@ interface TripWorkspaceBodyProps {
     itineraryDays: Array<{ day: string }>
     availabilityRows: AvailabilityRow[]
     expenses: Expense[]
+    preferences: MemberPreference[] | null
     currentUserId: string
 }
 
@@ -546,6 +549,7 @@ function TripWorkspaceBody({
     itineraryDays,
     availabilityRows,
     expenses,
+    preferences,
     currentUserId,
 }: TripWorkspaceBodyProps) {
     const isOrganizer = trip.organizer_id === currentUserId
@@ -583,6 +587,8 @@ function TripWorkspaceBody({
                 currentUserId={currentUserId}
                 tripId={tripId}
             />
+
+            <MemberPreferences tripId={tripId} currentUserId={currentUserId} preferences={preferences} />
 
             <LockDates
                 tripId={tripId}
@@ -653,6 +659,13 @@ async function TripWorkspaceContent({params}: TripWorkspacePageProps) {
     const load = await loadWorkspaceData(supabase, id)
     if ('errorView' in load) { return load.errorView }
 
+    const { data: preferences, error: preferencesError } = await supabase
+        .from('trip_member_preferences')
+        .select('user_id, budget_min_cents, budget_max_cents, activity_categories')
+        .eq('trip_id', id)
+
+    if (preferencesError) console.error('Error fetching member preferences:', preferencesError)
+
     return (
         <main className="min-h-screen bg-gray-50">
             <TripWorkspaceBody
@@ -663,6 +676,7 @@ async function TripWorkspaceContent({params}: TripWorkspacePageProps) {
                 itineraryDays={load.itineraryDays}
                 availabilityRows={load.availabilityRows}
                 expenses={load.expenses}
+                preferences={preferencesError ? null : preferences ?? []}
                 currentUserId={user.id}
             />
         </main>
