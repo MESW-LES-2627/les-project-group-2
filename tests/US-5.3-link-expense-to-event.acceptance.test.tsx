@@ -150,11 +150,13 @@ describe('US-5.3: Link an expense to an itinerary event', () => {
   it('Given an event has linked expenses, when I open the event, then I see its expenses and total cost', () => {
     const pin: Pin = {
       id: 'pin-1',
+      tripId: 'trip-1',
       name: 'Louvre Museum',
-      category: 'museum',
+      category: 'visit',
       lat: 48.8606,
       lng: 2.3376,
-      createdBy: 'u1',
+      proposedBy: 'u1',
+      createdAt: '2026-12-10T10:00:00Z',
       isConfirmed: true,
       votes: [],
     }

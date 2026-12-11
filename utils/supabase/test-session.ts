@@ -67,6 +67,7 @@ export interface PlanitTestSession {
     amount_cents: number
     paid_by: string
     created_at?: string | null
+    pin_id?: string | null
     trip_expense_participants: Array<{ user_id: string; share_cents: number }>
   }>
   pinVotes?: Array<{

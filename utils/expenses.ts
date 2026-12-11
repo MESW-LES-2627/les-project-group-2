@@ -146,7 +146,7 @@ export function validateExpense(input: ExpenseInput): { expense: ValidExpense } 
   const participants = [...new Set(input.participants)]
   if (participants.length === 0) return { error: 'Choose at least one participant.' }
 
-  const pinId = input.pinId?.trim() || undefined
+  const pinId = input.pinId?.trim() || null
 
   return {
     expense: {
@@ -154,7 +154,7 @@ export function validateExpense(input: ExpenseInput): { expense: ValidExpense } 
       amountCents: amountResult.value,
       paidBy: input.paidBy,
       participants,
-      ...(pinId ? { pinId } : {}),
+      pinId,
     },
   }
 }
