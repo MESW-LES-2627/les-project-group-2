@@ -427,7 +427,7 @@ async function loadSharedData(
     tripId: string
 ): Promise<
     | { errorView: React.ReactNode }
-    | { availabilityRows: AvailabilityRow[]; expenses: Expense[] }
+    | { availabilityRows: AvailabilityRow[]; expenses: Expense[]; events: Array<{ id: string; name: string }> }
 > {
     const { rows: availabilityRows, error: availabilityError } = await fetchAvailabilityRows(supabase, tripId)
 
@@ -438,7 +438,7 @@ async function loadSharedData(
 
     const { data: expenseRows, error: expensesError } = await supabase
         .from('trip_expenses')
-        .select('id, description, amount_cents, paid_by, created_at, trip_expense_participants(user_id, share_cents)')
+        .select('id, description, amount_cents, paid_by, created_at, pin_id, trip_expense_participants(user_id, share_cents)')
         .eq('trip_id', tripId)
         .order('created_at', { ascending: false })
 
@@ -447,9 +447,20 @@ async function loadSharedData(
         return { errorView: <WorkspaceErrorView title="Could not load expenses" message={expensesError.message} /> }
     }
 
+    const { data: eventRows } = await supabase
+        .from('pins')
+        .select('id, name')
+        .eq('trip_id', tripId)
+        .eq('is_confirmed', true)
+
+    const events = ((eventRows ?? []) as Array<{ id: string; name: string }>).sort((a, b) =>
+        a.name.localeCompare(b.name)
+    )
+
     return {
         availabilityRows,
         expenses: mapExpenseRows((expenseRows ?? []) as ExpenseRow[]),
+        events,
     }
 }
 
@@ -465,6 +476,7 @@ async function loadWorkspaceData(
           itineraryDays: Array<{ day: string }>
           availabilityRows: AvailabilityRow[]
           expenses: Expense[]
+          events: Array<{ id: string; name: string }>
       }
 > {
     const { data: trip, error } = await supabase
@@ -524,6 +536,7 @@ async function loadWorkspaceData(
         itineraryDays: (itineraryDays ?? []) as Array<{ day: string }>,
         availabilityRows: sharedData.availabilityRows,
         expenses: sharedData.expenses,
+        events: sharedData.events,
     }
 }
 
@@ -535,6 +548,7 @@ interface TripWorkspaceBodyProps {
     itineraryDays: Array<{ day: string }>
     availabilityRows: AvailabilityRow[]
     expenses: Expense[]
+    events: Array<{ id: string; name: string }>
     currentUserId: string
 }
 
@@ -546,6 +560,7 @@ function TripWorkspaceBody({
     itineraryDays,
     availabilityRows,
     expenses,
+    events,
     currentUserId,
 }: TripWorkspaceBodyProps) {
     const isOrganizer = trip.organizer_id === currentUserId
@@ -618,6 +633,7 @@ function TripWorkspaceBody({
                 tripId={tripId}
                 members={tripMembers.map(({ user_id, display_name }) => ({ user_id, display_name }))}
                 expenses={expenses}
+                events={events}
                 currentUserId={currentUserId}
                 isOrganizer={isOrganizer}
             />
@@ -663,6 +679,7 @@ async function TripWorkspaceContent({params}: TripWorkspacePageProps) {
                 itineraryDays={load.itineraryDays}
                 availabilityRows={load.availabilityRows}
                 expenses={load.expenses}
+                events={load.events}
                 currentUserId={user.id}
             />
         </main>

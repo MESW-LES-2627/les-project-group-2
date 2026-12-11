@@ -511,6 +511,7 @@ function buildExpenseValues(args: Record<string, unknown> | undefined) {
     description: args?.p_description as string,
     amount_cents: args?.p_amount_cents as number,
     paid_by: args?.p_paid_by as string,
+    pin_id: (args?.p_pin_id as string | null) ?? null,
     trip_expense_participants: participants,
   }
 }

@@ -19,12 +19,14 @@ import { toggleVoteOnPin } from '@/services/pin-votes'
 import { canEditPin, canDeletePin } from '@/services/pin-management'
 import { Edit2, Trash2 } from 'lucide-react'
 import { PinComments } from './PinComments'
+import { formatCents, getEventExpensesTotalCents, type Expense } from '@/utils/expenses'
 
 interface PinVoteCardProps {
   pin: Pin
   currentUserEmail?: string
   currentUserId?: string
   isOrganizer?: boolean
+  expenses?: Expense[]
   onVoteChange?: (updatedPin: Pin) => void
   onConfirmToggle?: (updatedPin: Pin) => void
   onEdit?: (pin: Pin) => void
@@ -212,6 +214,7 @@ export function PinVoteCard({
   currentUserEmail = 'member@planit.app',
   currentUserId,
   isOrganizer = false,
+  expenses = [],
   onVoteChange,
   onConfirmToggle,
   onEdit,
@@ -355,6 +358,38 @@ export function PinVoteCard({
         userHasVoted={userHasVoted}
         onToggleVote={handleToggleVote}
       />
+
+      {/* Linked Expenses */}
+      {expenses.length > 0 && (
+        <div
+          data-testid="pin-expenses-section"
+          className="mt-4 pt-3.5 border-t border-slate-100"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold text-slate-800">Expenses</span>
+            <span
+              data-testid="pin-expenses-total"
+              className="text-xs font-bold text-slate-900"
+            >
+              Total: {formatCents(getEventExpensesTotalCents(expenses))}
+            </span>
+          </div>
+          <ul className="space-y-1">
+            {expenses.map((expense) => (
+              <li
+                key={expense.id}
+                data-testid={`pin-expense-${expense.id}`}
+                className="flex items-center justify-between text-xs text-slate-600"
+              >
+                <span className="truncate pr-2">{expense.description}</span>
+                <span className="font-medium text-slate-800 shrink-0">
+                  {formatCents(expense.amountCents)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Discussion under the pin */}
       <PinCommentsSection
