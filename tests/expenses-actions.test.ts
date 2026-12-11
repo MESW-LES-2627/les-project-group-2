@@ -73,6 +73,7 @@ describe('expense server actions', () => {
         p_amount_cents: 3000,
         p_paid_by: 'ana',
         p_participants: ['ana', 'bruno'],
+        p_pin_id: null,
       })
       expect(result).toEqual({ success: true })
       expect(cache.revalidatePath).toHaveBeenCalledWith('/trips/trip-1')

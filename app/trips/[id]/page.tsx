@@ -13,11 +13,13 @@ import {AvailabilityCalendar} from './availability-calendar'
 import {LockDates} from './lock-dates'
 import {Expenses} from './expenses'
 import {Balances} from './balances'
+import {MemberPreferences} from './member-preferences'
 import {PromoteToOrganizerButton} from './promote-member-button'
 import type {DateWindow} from '@/utils/date-windows'
 import {buildAvailabilityCalendar, type AvailabilityRow} from '@/utils/availability'
 import {groupAvailableByDay} from '@/utils/best-dates'
 import {mapExpenseRows, type Expense, type ExpenseRow} from '@/utils/expenses'
+import type {MemberPreference} from '@/utils/member-preferences'
 
 type TripWorkspacePageProps = {
     params: Promise<{ id: string }>
@@ -427,7 +429,7 @@ async function loadSharedData(
     tripId: string
 ): Promise<
     | { errorView: React.ReactNode }
-    | { availabilityRows: AvailabilityRow[]; expenses: Expense[] }
+    | { availabilityRows: AvailabilityRow[]; expenses: Expense[]; events: Array<{ id: string; name: string }> }
 > {
     const { rows: availabilityRows, error: availabilityError } = await fetchAvailabilityRows(supabase, tripId)
 
@@ -438,7 +440,7 @@ async function loadSharedData(
 
     const { data: expenseRows, error: expensesError } = await supabase
         .from('trip_expenses')
-        .select('id, description, amount_cents, paid_by, created_at, trip_expense_participants(user_id, share_cents)')
+        .select('id, description, amount_cents, paid_by, created_at, pin_id, trip_expense_participants(user_id, share_cents)')
         .eq('trip_id', tripId)
         .order('created_at', { ascending: false })
 
@@ -447,9 +449,20 @@ async function loadSharedData(
         return { errorView: <WorkspaceErrorView title="Could not load expenses" message={expensesError.message} /> }
     }
 
+    const { data: eventRows } = await supabase
+        .from('pins')
+        .select('id, name')
+        .eq('trip_id', tripId)
+        .eq('is_confirmed', true)
+
+    const events = ((eventRows ?? []) as Array<{ id: string; name: string }>).sort((a, b) =>
+        a.name.localeCompare(b.name)
+    )
+
     return {
         availabilityRows,
         expenses: mapExpenseRows((expenseRows ?? []) as ExpenseRow[]),
+        events,
     }
 }
 
@@ -465,6 +478,7 @@ async function loadWorkspaceData(
           itineraryDays: Array<{ day: string }>
           availabilityRows: AvailabilityRow[]
           expenses: Expense[]
+          events: Array<{ id: string; name: string }>
       }
 > {
     const { data: trip, error } = await supabase
@@ -524,6 +538,7 @@ async function loadWorkspaceData(
         itineraryDays: (itineraryDays ?? []) as Array<{ day: string }>,
         availabilityRows: sharedData.availabilityRows,
         expenses: sharedData.expenses,
+        events: sharedData.events,
     }
 }
 
@@ -535,6 +550,8 @@ interface TripWorkspaceBodyProps {
     itineraryDays: Array<{ day: string }>
     availabilityRows: AvailabilityRow[]
     expenses: Expense[]
+    events: Array<{ id: string; name: string }>
+    preferences: MemberPreference[] | null
     currentUserId: string
 }
 
@@ -546,6 +563,8 @@ function TripWorkspaceBody({
     itineraryDays,
     availabilityRows,
     expenses,
+    events,
+    preferences,
     currentUserId,
 }: TripWorkspaceBodyProps) {
     const isOrganizer = trip.organizer_id === currentUserId
@@ -584,6 +603,8 @@ function TripWorkspaceBody({
                 tripId={tripId}
             />
 
+            <MemberPreferences tripId={tripId} currentUserId={currentUserId} preferences={preferences} />
+
             <LockDates
                 tripId={tripId}
                 isOrganizer={isOrganizer}
@@ -618,6 +639,7 @@ function TripWorkspaceBody({
                 tripId={tripId}
                 members={tripMembers.map(({ user_id, display_name }) => ({ user_id, display_name }))}
                 expenses={expenses}
+                events={events}
                 currentUserId={currentUserId}
                 isOrganizer={isOrganizer}
             />
@@ -653,6 +675,13 @@ async function TripWorkspaceContent({params}: TripWorkspacePageProps) {
     const load = await loadWorkspaceData(supabase, id)
     if ('errorView' in load) { return load.errorView }
 
+    const { data: preferences, error: preferencesError } = await supabase
+        .from('trip_member_preferences')
+        .select('user_id, budget_min_cents, budget_max_cents, activity_categories')
+        .eq('trip_id', id)
+
+    if (preferencesError) console.error('Error fetching member preferences:', preferencesError)
+
     return (
         <main className="min-h-screen bg-gray-50">
             <TripWorkspaceBody
@@ -663,6 +692,8 @@ async function TripWorkspaceContent({params}: TripWorkspacePageProps) {
                 itineraryDays={load.itineraryDays}
                 availabilityRows={load.availabilityRows}
                 expenses={load.expenses}
+                events={load.events}
+                preferences={preferencesError ? null : preferences ?? []}
                 currentUserId={user.id}
             />
         </main>

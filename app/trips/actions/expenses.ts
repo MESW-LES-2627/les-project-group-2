@@ -70,6 +70,7 @@ export async function saveExpense(
     p_amount_cents: expense.amountCents,
     p_paid_by: expense.paidBy,
     p_participants: expense.participants,
+    p_pin_id: expense.pinId,
   })
 
   if (error) {
@@ -80,6 +81,7 @@ export async function saveExpense(
   }
 
   revalidatePath(`/trips/${tripId}`)
+  revalidatePath(`/trips/${tripId}/map`)
   return { success: true }
 }
 
@@ -109,5 +111,6 @@ export async function deleteExpense(tripId: string, expenseId: string): Promise<
   }
 
   revalidatePath(`/trips/${tripId}`)
+  revalidatePath(`/trips/${tripId}/map`)
   return { success: true }
 }

@@ -19,10 +19,16 @@ interface ExpenseMember {
   display_name: string
 }
 
+interface ExpenseEvent {
+  id: string
+  name: string
+}
+
 interface ExpensesProps {
   tripId: string
   members: ExpenseMember[]
   expenses: Expense[]
+  events?: ExpenseEvent[]
   currentUserId: string
   isOrganizer: boolean
 }
@@ -32,6 +38,7 @@ interface FormState {
   amount: string
   paidBy: string
   participants: string[]
+  pinId: string
 }
 
 const inputClass =
@@ -59,6 +66,7 @@ function emptyForm(members: ExpenseMember[], currentUserId: string): FormState {
     amount: '',
     paidBy: currentUserId,
     participants: members.map((member) => member.user_id),
+    pinId: '',
   }
 }
 
@@ -68,11 +76,13 @@ function formFromExpense(expense: Expense): FormState {
     amount: (expense.amountCents / 100).toFixed(2),
     paidBy: expense.paidBy,
     participants: expense.participants.map((participant) => participant.userId),
+    pinId: expense.pinId ?? '',
   }
 }
 
 interface ExpenseFormProps {
   members: ExpenseMember[]
+  events: ExpenseEvent[]
   form: FormState
   isEditing: boolean
   isPending: boolean
@@ -84,6 +94,7 @@ interface ExpenseFormProps {
 
 function ExpenseForm({
   members,
+  events,
   form,
   isEditing,
   isPending,
@@ -157,6 +168,26 @@ function ExpenseForm({
         </select>
       </div>
 
+      <div className="sm:col-span-2">
+        <label htmlFor="expense-event" className="mb-2 block text-sm font-medium text-gray-700">
+          Itinerary event (optional)
+        </label>
+        <select
+          id="expense-event"
+          data-testid="expense-event-select"
+          value={form.pinId}
+          onChange={(e) => onChange({ ...form, pinId: e.target.value })}
+          className={inputClass}
+        >
+          <option value="">None (general trip expense)</option>
+          {events.map((event) => (
+            <option key={event.id} value={event.id}>
+              {event.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
       <fieldset className="sm:col-span-2">
         <legend className="mb-2 block text-sm font-medium text-gray-700">Shared by</legend>
         <div className="flex flex-wrap gap-2">
@@ -208,6 +239,7 @@ function ExpenseForm({
 interface ExpenseItemProps {
   expense: Expense
   names: Map<string, string>
+  eventNames: Map<string, string>
   currentUserId: string
   canManage: boolean
   isPending: boolean
@@ -218,6 +250,7 @@ interface ExpenseItemProps {
 function ExpenseItem({
   expense,
   names,
+  eventNames,
   currentUserId,
   canManage,
   isPending,
@@ -227,12 +260,23 @@ function ExpenseItem({
   const myShare = expense.participants.find((participant) => participant.userId === currentUserId)
   const payerName = names.get(expense.paidBy) ?? 'A former member'
   const date = formatDate(expense.createdAt)
+  const eventName = expense.pinId ? eventNames.get(expense.pinId) : undefined
 
   return (
     <li data-testid={`expense-${expense.id}`} className="py-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
-          <p className="font-semibold text-gray-900">{expense.description}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="font-semibold text-gray-900">{expense.description}</p>
+            {eventName && (
+              <span
+                data-testid={`expense-event-badge-${expense.id}`}
+                className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700"
+              >
+                {eventName}
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-sm text-gray-500">
             Paid by {expense.paidBy === currentUserId ? 'you' : payerName}
             {date ? ` · ${date}` : ''}
@@ -287,13 +331,14 @@ function ExpenseItem({
  * @brief Expenses section of the trip workspace: logging form plus the list of expenses with every share.
  * @param props Component properties.
  */
-export function Expenses({ tripId, members, expenses, currentUserId, isOrganizer }: ExpensesProps) {
+export function Expenses({ tripId, members, expenses, events = [], currentUserId, isOrganizer }: ExpensesProps) {
   const [form, setForm] = useState<FormState>(() => emptyForm(members, currentUserId))
   const [editingId, setEditingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
   const names = new Map(members.map((member) => [member.user_id, member.display_name]))
+  const eventNames = new Map(events.map((event) => [event.id, event.name]))
 
   const reset = () => {
     setForm(emptyForm(members, currentUserId))
@@ -304,7 +349,9 @@ export function Expenses({ tripId, members, expenses, currentUserId, isOrganizer
   const handleSubmit = () => {
     setError(null)
     startTransition(async () => {
-      const result = await saveExpense(tripId, form, editingId ?? undefined)
+      const { pinId, ...rest } = form
+      const payload = pinId ? { ...rest, pinId } : rest
+      const result = await saveExpense(tripId, payload, editingId ?? undefined)
       if (result.error) {
         setError(result.error)
         return
@@ -342,6 +389,7 @@ export function Expenses({ tripId, members, expenses, currentUserId, isOrganizer
 
       <ExpenseForm
         members={members}
+        events={events}
         form={form}
         isEditing={editingId !== null}
         isPending={isPending}
@@ -362,6 +410,7 @@ export function Expenses({ tripId, members, expenses, currentUserId, isOrganizer
               key={expense.id}
               expense={expense}
               names={names}
+              eventNames={eventNames}
               currentUserId={currentUserId}
               canManage={canManageExpense(expense, currentUserId, isOrganizer)}
               isPending={isPending}

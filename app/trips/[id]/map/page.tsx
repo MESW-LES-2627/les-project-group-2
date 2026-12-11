@@ -5,6 +5,7 @@ import { createClient } from '@/utils/supabase/server'
 import { TripMapContainer } from '@/components/map/TripMapContainer'
 import { getTripPins } from '@/app/trips/actions/get-trip-pins'
 import { getTripItineraryDays } from '@/app/trips/actions/itinerary'
+import { mapExpenseRows, type Expense, type ExpenseRow } from '@/utils/expenses'
 
 /**
  * @file app/trips/[id]/map/page.tsx
@@ -20,7 +21,7 @@ export default async function TripMapPage({ params }: TripMapPageProps) {
     <Suspense
       fallback={
         <div className="w-full h-screen flex items-center justify-center bg-slate-950 text-white text-sm">
-          A carregar mapa da viagem...
+          Loading trip map...
         </div>
       }
     >
@@ -94,11 +95,18 @@ async function TripMapContent({ params }: TripMapPageProps) {
 
   const isOrganizer = trip.organizer_id === user.id
   const userEmail = user.email ?? 'member@planit.app'
-  const [initialPins, initialItineraryDays, { username, avatarUrl }] = await Promise.all([
+  const [initialPins, initialItineraryDays, { username, avatarUrl }, expenseResult] = await Promise.all([
     getTripPins(id),
     getTripItineraryDays(id),
     fetchUserProfile(supabase, user.id),
+    Promise.resolve(
+      supabase
+        .from('trip_expenses')
+        .select('id, description, amount_cents, paid_by, created_at, pin_id, trip_expense_participants(user_id, share_cents)')
+        .eq('trip_id', id)
+    ).catch(() => ({ data: [] })),
   ])
+  const initialExpenses: Expense[] = mapExpenseRows((expenseResult.data ?? []) as ExpenseRow[])
   const cartoApiKey = process.env.NEXT_PUBLIC_CARTO_API_KEY || process.env.CARTO_API_KEY
 
   return (
@@ -112,6 +120,7 @@ async function TripMapContent({ params }: TripMapPageProps) {
         cartoApiKey={cartoApiKey}
         initialPins={initialPins}
         initialItineraryDays={initialItineraryDays}
+        initialExpenses={initialExpenses}
         isOrganizer={isOrganizer}
       />
     </main>

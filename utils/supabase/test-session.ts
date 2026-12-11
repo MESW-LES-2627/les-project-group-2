@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { splitEqually } from '@/utils/expenses'
+import type { MemberPreference } from '@/utils/member-preferences'
 
 export interface PlanitTestSession {
   user?: { id: string; email?: string } | null
@@ -67,8 +68,10 @@ export interface PlanitTestSession {
     amount_cents: number
     paid_by: string
     created_at?: string | null
+    pin_id?: string | null
     trip_expense_participants: Array<{ user_id: string; share_cents: number }>
   }>
+  memberPreferences?: (MemberPreference & { trip_id: string })[]
   pinVotes?: Array<{
     id: string
     pin_id: string
@@ -511,6 +514,7 @@ function buildExpenseValues(args: Record<string, unknown> | undefined) {
     description: args?.p_description as string,
     amount_cents: args?.p_amount_cents as number,
     paid_by: args?.p_paid_by as string,
+    pin_id: (args?.p_pin_id as string | null) ?? null,
     trip_expense_participants: participants,
   }
 }
@@ -768,6 +772,13 @@ export function buildTestSupabaseClient(session: PlanitTestSession, cookieStore?
             session.availabilities = session.availabilities ?? []
             session.availabilities.push(...(data as (typeof session.availabilities)))
           }
+          if (table === 'trip_member_preferences') {
+            const row = data as NonNullable<PlanitTestSession['memberPreferences']>[number]
+            const preferences = session.memberPreferences ?? []
+            session.memberPreferences = preferences.filter(
+              (preference) => preference.trip_id !== row.trip_id || preference.user_id !== row.user_id
+            ).concat(row)
+          }
           syncCookie()
           return query
         },
@@ -785,6 +796,8 @@ export function buildTestSupabaseClient(session: PlanitTestSession, cookieStore?
             data = findPinVotes(session, filters)
           } else if (table === 'pin_comments') {
             data = findPinComments(session, filters)
+          } else if (table === 'trip_member_preferences') {
+            data = (session.memberPreferences ?? []).filter((row) => row.trip_id === filters.trip_id)
           }
           const result = { data, error: null }
           return Promise.resolve(onfulfilled ? onfulfilled(result) : result)
