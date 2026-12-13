@@ -19,6 +19,7 @@ import type {DateWindow} from '@/utils/date-windows'
 import {buildAvailabilityCalendar, type AvailabilityRow} from '@/utils/availability'
 import {groupAvailableByDay} from '@/utils/best-dates'
 import {mapExpenseRows, type Expense, type ExpenseRow} from '@/utils/expenses'
+import {mapPaymentRows, type SettlementPayment, type SettlementPaymentRow} from '@/utils/settlements'
 import type {MemberPreference} from '@/utils/member-preferences'
 
 type TripWorkspacePageProps = {
@@ -429,7 +430,7 @@ async function loadSharedData(
     tripId: string
 ): Promise<
     | { errorView: React.ReactNode }
-    | { availabilityRows: AvailabilityRow[]; expenses: Expense[] }
+    | { availabilityRows: AvailabilityRow[]; expenses: Expense[]; payments: SettlementPayment[] }
 > {
     const { rows: availabilityRows, error: availabilityError } = await fetchAvailabilityRows(supabase, tripId)
 
@@ -449,9 +450,21 @@ async function loadSharedData(
         return { errorView: <WorkspaceErrorView title="Could not load expenses" message={expensesError.message} /> }
     }
 
+    const { data: paymentRows, error: paymentsError } = await supabase
+        .from('settlement_payments')
+        .select('id, from_user, to_user, amount_cents, status')
+        .eq('trip_id', tripId)
+        .order('created_at', { ascending: false })
+
+    if (paymentsError) {
+        console.error('Error fetching settlement payments:', paymentsError)
+        return { errorView: <WorkspaceErrorView title="Could not load payments" message={paymentsError.message} /> }
+    }
+
     return {
         availabilityRows,
         expenses: mapExpenseRows((expenseRows ?? []) as ExpenseRow[]),
+        payments: mapPaymentRows((paymentRows ?? []) as SettlementPaymentRow[]),
     }
 }
 
@@ -467,6 +480,7 @@ async function loadWorkspaceData(
           itineraryDays: Array<{ day: string }>
           availabilityRows: AvailabilityRow[]
           expenses: Expense[]
+          payments: SettlementPayment[]
       }
 > {
     const { data: trip, error } = await supabase
@@ -526,6 +540,7 @@ async function loadWorkspaceData(
         itineraryDays: (itineraryDays ?? []) as Array<{ day: string }>,
         availabilityRows: sharedData.availabilityRows,
         expenses: sharedData.expenses,
+        payments: sharedData.payments,
     }
 }
 
@@ -537,6 +552,7 @@ interface TripWorkspaceBodyProps {
     itineraryDays: Array<{ day: string }>
     availabilityRows: AvailabilityRow[]
     expenses: Expense[]
+    payments: SettlementPayment[]
     preferences: MemberPreference[] | null
     currentUserId: string
 }
@@ -549,6 +565,7 @@ function TripWorkspaceBody({
     itineraryDays,
     availabilityRows,
     expenses,
+    payments,
     preferences,
     currentUserId,
 }: TripWorkspaceBodyProps) {
@@ -629,8 +646,10 @@ function TripWorkspaceBody({
             />
 
             <Balances
+                tripId={tripId}
                 members={tripMembers.map(({ user_id, display_name }) => ({ user_id, display_name }))}
                 expenses={expenses}
+                payments={payments}
                 currentUserId={currentUserId}
             />
 
@@ -676,6 +695,7 @@ async function TripWorkspaceContent({params}: TripWorkspacePageProps) {
                 itineraryDays={load.itineraryDays}
                 availabilityRows={load.availabilityRows}
                 expenses={load.expenses}
+                payments={load.payments}
                 preferences={preferencesError ? null : preferences ?? []}
                 currentUserId={user.id}
             />
