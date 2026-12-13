@@ -4,10 +4,15 @@
  */
 
 import React from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { Balances } from '@/app/trips/[id]/balances'
 import { splitEqually, type Expense } from '@/utils/expenses'
+
+vi.mock('@/app/trips/actions/settlements', () => ({
+  markPaymentAsPaid: vi.fn(),
+  respondToPayment: vi.fn(),
+}))
 
 const members = [
   { user_id: 'ana', display_name: 'Ana' },
@@ -29,6 +34,7 @@ function expense(id: string, amountCents: number, paidBy: string, participants: 
 function renderBalances(props: Partial<React.ComponentProps<typeof Balances>> = {}) {
   return render(
     <Balances
+      tripId="trip-1"
       members={members}
       expenses={[expense('dinner', 3000, 'ana', ['ana', 'bruno', 'carla'])]}
       currentUserId="ana"
@@ -36,6 +42,10 @@ function renderBalances(props: Partial<React.ComponentProps<typeof Balances>> = 
     />
   )
 }
+
+/** The text of a suggested payment, without its status badge or button. */
+const summaryOf = (item: HTMLElement) =>
+  (item.textContent ?? '').replace(/(Mark as paid|Pending confirmation)$/, '')
 
 const balanceOf = (userId: string) => screen.getByTestId(`balance-${userId}`).textContent
 
@@ -74,14 +84,14 @@ describe('Balances', () => {
   it('shows the payments that settle everything', () => {
     renderBalances({ currentUserId: 'bruno' })
 
-    const payments = screen.getAllByTestId('settlement').map((item) => item.textContent)
+    const payments = screen.getAllByTestId('settlement').map(summaryOf)
     expect(payments).toEqual(['You pay Ana€10.00', 'Carla pays Ana€10.00'])
   })
 
   it('says "pays you" when the current user receives the payment', () => {
     renderBalances({ currentUserId: 'ana' })
 
-    expect(screen.getAllByTestId('settlement').map((item) => item.textContent)).toEqual([
+    expect(screen.getAllByTestId('settlement').map(summaryOf)).toEqual([
       'Bruno pays you€10.00',
       'Carla pays you€10.00',
     ])
@@ -100,6 +110,7 @@ describe('Balances', () => {
 
     rerender(
       <Balances
+        tripId="trip-1"
         members={members}
         expenses={[
           expense('dinner', 3000, 'ana', ['ana', 'bruno', 'carla']),
@@ -124,8 +135,69 @@ describe('Balances', () => {
     })
 
     expect(balanceOf('carla')).toBe('A former memberowes €10.00')
-    expect(screen.getAllByTestId('settlement').map((item) => item.textContent)).toContain(
+    expect(screen.getAllByTestId('settlement').map(summaryOf)).toContain(
       'A former member pays you€10.00'
     )
+  })
+
+  describe('payments', () => {
+    const pending = { id: 'p1', from: 'bruno', to: 'ana', cents: 1000, status: 'pending' as const }
+    const paid = { id: 'p2', from: 'carla', to: 'ana', cents: 1000, status: 'confirmed' as const }
+
+    it('shows a Mark as paid button only on the debts of the current user', () => {
+      renderBalances({ currentUserId: 'bruno' })
+
+      const buttons = screen.getAllByRole('button')
+      expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Mark payment to Ana as paid'])
+    })
+
+    it('shows a pending payment as pending and offers the receiver to confirm or reject it', () => {
+      renderBalances({ payments: [pending] })
+
+      expect(screen.getByTestId('payment').textContent).toContain('Bruno paid you')
+      expect(screen.getByTestId('payment-status').textContent).toBe('Pending confirmation')
+      expect(screen.getByTestId('settlement-status').textContent).toBe('Pending confirmation')
+      expect(screen.getByRole('button', { name: 'Confirm' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Reject' })).toBeTruthy()
+      // Pending payments do not move the balances.
+      expect(balanceOf('bruno')).toBe('Brunoowes €10.00')
+    })
+
+    it('does not offer the payer to confirm their own payment, nor to mark it twice', () => {
+      renderBalances({ payments: [pending], currentUserId: 'bruno' })
+
+      expect(screen.queryByRole('button')).toBeNull()
+      expect(screen.getByTestId('payment').textContent).toContain('You paid Ana')
+    })
+
+    it('updates the balances and the payments once a payment is confirmed', () => {
+      renderBalances({ payments: [paid] })
+
+      expect(screen.getByTestId('payment-status').textContent).toBe('Paid')
+      expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+      expect(balanceOf('carla')).toBe('Carlais settled up')
+      expect(balanceOf('ana')).toBe('Youare owed €10.00')
+      expect(screen.getAllByTestId('settlement')).toHaveLength(1)
+    })
+
+    it('says everyone is settled up after the last payment is confirmed', () => {
+      renderBalances({ payments: [paid, { ...pending, status: 'confirmed' }] })
+
+      expect(screen.getByTestId('settlements-empty').textContent).toBe('Everyone is settled up.')
+      expect(screen.getAllByTestId('payment')).toHaveLength(2)
+    })
+
+    it('names a former member that is part of a payment', () => {
+      renderBalances({ payments: [{ ...paid, from: 'gone' }] })
+
+      expect(screen.getByTestId('payment').textContent).toContain('A former member paid you')
+    })
+
+    it('still shows the payments when there are no expenses left', () => {
+      renderBalances({ expenses: [], payments: [paid] })
+
+      expect(screen.queryByTestId('balances-empty')).toBeNull()
+      expect(screen.getByTestId('payment')).toBeTruthy()
+    })
   })
 })
