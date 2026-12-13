@@ -103,7 +103,7 @@ jobs:
           set -o pipefail
           npm test 2>&1 | tee test-output.txt
 
-            - name: Publish coverage to job summary
+      - name: Publish coverage to job summary
         if: always()
         run: |
           node <<'EOF'
