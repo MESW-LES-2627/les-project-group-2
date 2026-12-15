@@ -275,4 +275,94 @@ describe('Expenses', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add expense' })).toBeTruthy())
     expect(description().value).toBe('')
   })
+
+  it('shows a collapsed "My expenses" bar that expands to display the member expense history and totals', () => {
+    render(
+      <Expenses
+        tripId="trip-1"
+        members={[
+          { user_id: 'ana', display_name: 'Ana' },
+          { user_id: 'bruno', display_name: 'Bruno' },
+          { user_id: 'carla', display_name: 'Carla' },
+        ]}
+        expenses={[
+          {
+            id: 'e1',
+            description: 'Dinner',
+            amountCents: 3000,
+            paidBy: 'ana',
+            createdAt: '2026-11-20T19:00:00Z',
+            participants: [
+              { userId: 'ana', shareCents: 1500 },
+              { userId: 'bruno', shareCents: 1500 },
+            ],
+          },
+          {
+            id: 'e2',
+            description: 'Museum',
+            amountCents: 2000,
+            paidBy: 'bruno',
+            createdAt: '2026-11-21T10:00:00Z',
+            participants: [
+              { userId: 'ana', shareCents: 1000 },
+              { userId: 'bruno', shareCents: 1000 },
+            ],
+          },
+          {
+            id: 'e3',
+            description: 'Taxi',
+            amountCents: 1800,
+            paidBy: 'bruno',
+            createdAt: '2026-11-22T08:00:00Z',
+            participants: [
+              { userId: 'bruno', shareCents: 900 },
+              { userId: 'carla', shareCents: 900 },
+            ],
+          },
+        ]}
+        currentUserId="ana"
+        isOrganizer={false}
+      />
+    )
+
+    const toggle = screen.getByTestId('my-expenses-toggle')
+    expect(toggle.textContent).toContain('My expenses')
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('my-expenses-panel')).toBeNull()
+
+    fireEvent.click(toggle)
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByTestId('my-expenses-panel')).toBeTruthy()
+    expect(screen.getByTestId('my-expenses-total-paid').textContent).toBe('€30.00')
+    expect(screen.getByTestId('my-expenses-total-shares').textContent).toBe('€25.00')
+
+    const e1Item = screen.getByTestId('my-expense-e1')
+    expect(e1Item.textContent).toContain('Dinner')
+    expect(e1Item.textContent).toContain('20 Nov 2026')
+    expect(e1Item.textContent).toContain('€30.00')
+    expect(e1Item.textContent).toContain('€15.00')
+
+    const e2Item = screen.getByTestId('my-expense-e2')
+    expect(e2Item.textContent).toContain('Museum')
+    expect(e2Item.textContent).toContain('21 Nov 2026')
+    expect(e2Item.textContent).toContain('€20.00')
+    expect(e2Item.textContent).toContain('€10.00')
+
+    expect(screen.queryByTestId('my-expense-e3')).toBeNull()
+
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('my-expenses-panel')).toBeNull()
+  })
+
+  it('shows an empty state in "My expenses" when the member has no expenses', () => {
+    renderExpenses({ expenses: [] })
+
+    fireEvent.click(screen.getByTestId('my-expenses-toggle'))
+
+    expect(screen.getByTestId('my-expenses-total-paid').textContent).toBe('€0.00')
+    expect(screen.getByTestId('my-expenses-total-shares').textContent).toBe('€0.00')
+    expect(screen.getByTestId('my-expenses-empty')).toBeTruthy()
+  })
 })

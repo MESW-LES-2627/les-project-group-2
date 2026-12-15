@@ -164,3 +164,46 @@ export function mapExpenseRows(rows: ExpenseRow[]): Expense[] {
 export function canManageExpense(expense: Expense, userId: string, isOrganizer: boolean): boolean {
   return isOrganizer || expense.paidBy === userId
 }
+
+export interface MemberExpenseHistoryItem {
+  expense: Expense
+  myShareCents: number
+  paidByMe: boolean
+}
+
+export interface MemberExpenseHistory {
+  items: MemberExpenseHistoryItem[]
+  totalPaidCents: number
+  totalShareCents: number
+}
+
+/**
+ * @brief Filters expenses to those paid by or shared with a member, and computes total paid and total shares.
+ * @param expenses All trip expenses.
+ * @param userId The member's user ID.
+ * @return History items with per-expense share plus total paid and total share in cents.
+ */
+export function getMemberExpenseHistory(expenses: Expense[], userId: string): MemberExpenseHistory {
+  const items: MemberExpenseHistoryItem[] = []
+  let totalPaidCents = 0
+  let totalShareCents = 0
+
+  for (const expense of expenses) {
+    const paidByMe = expense.paidBy === userId
+    const participant = expense.participants.find((p) => p.userId === userId)
+
+    if (!paidByMe && !participant) continue
+
+    const myShareCents = participant?.shareCents ?? 0
+    if (paidByMe) totalPaidCents += expense.amountCents
+    totalShareCents += myShareCents
+
+    items.push({
+      expense,
+      myShareCents,
+      paidByMe,
+    })
+  }
+
+  return { items, totalPaidCents, totalShareCents }
+}

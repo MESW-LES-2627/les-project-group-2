@@ -8,6 +8,7 @@ import {
   MAX_EXPENSE_CENTS,
   canManageExpense,
   formatCents,
+  getMemberExpenseHistory,
   mapExpenseRows,
   parseAmountToCents,
   splitEqually,
@@ -221,5 +222,69 @@ describe('canManageExpense', () => {
 
   it('does not let another member manage it', () => {
     expect(canManageExpense(expense, 'bruno', false)).toBe(false)
+  })
+})
+
+describe('getMemberExpenseHistory', () => {
+  const expenses: Expense[] = [
+    {
+      id: 'e1',
+      description: 'Dinner',
+      amountCents: 3000,
+      paidBy: 'ana',
+      createdAt: '2026-11-20T19:00:00Z',
+      participants: [
+        { userId: 'ana', shareCents: 1500 },
+        { userId: 'bruno', shareCents: 1500 },
+      ],
+    },
+    {
+      id: 'e2',
+      description: 'Museum',
+      amountCents: 2000,
+      paidBy: 'bruno',
+      createdAt: '2026-11-21T10:00:00Z',
+      participants: [
+        { userId: 'ana', shareCents: 1000 },
+        { userId: 'bruno', shareCents: 1000 },
+      ],
+    },
+    {
+      id: 'e3',
+      description: 'Gift for Carla',
+      amountCents: 1200,
+      paidBy: 'ana',
+      createdAt: '2026-11-22T12:00:00Z',
+      participants: [{ userId: 'carla', shareCents: 1200 }],
+    },
+    {
+      id: 'e4',
+      description: 'Taxi',
+      amountCents: 1800,
+      paidBy: 'bruno',
+      createdAt: '2026-11-23T08:00:00Z',
+      participants: [
+        { userId: 'bruno', shareCents: 900 },
+        { userId: 'carla', shareCents: 900 },
+      ],
+    },
+  ]
+
+  it('includes expenses paid by or shared with the member and computes totals', () => {
+    const history = getMemberExpenseHistory(expenses, 'ana')
+
+    expect(history.items.map((item) => item.expense.id)).toEqual(['e1', 'e2', 'e3'])
+    expect(history.items.map((item) => item.myShareCents)).toEqual([1500, 1000, 0])
+    expect(history.items.map((item) => item.paidByMe)).toEqual([true, false, true])
+    expect(history.totalPaidCents).toBe(4200)
+    expect(history.totalShareCents).toBe(2500)
+  })
+
+  it('returns empty history and zero totals when member has no expenses', () => {
+    const history = getMemberExpenseHistory(expenses, 'david')
+
+    expect(history.items).toEqual([])
+    expect(history.totalPaidCents).toBe(0)
+    expect(history.totalShareCents).toBe(0)
   })
 })
