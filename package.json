@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run --coverage && playwright test --reporter=list",
+    "test": "vitest run --coverage && playwright test --reporter=list && supabase test db",
     "test:unit": "vitest run",
     "test:acceptance": "playwright test",
     "db:start": "supabase start",
@@ -17,6 +17,7 @@
     "db:new": "supabase migration new", 
     "db:update": "supabase migration up --local", 
     "db:compare": "supabase db diff -f ",
+    "db:test": "supabase test db",
     "reset": "supabase db reset && next dev"
   },
   "dependencies": {
