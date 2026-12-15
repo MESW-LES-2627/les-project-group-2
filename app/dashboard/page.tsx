@@ -80,6 +80,7 @@ async function Content() {
         initialTrips={memberTrips}
         initialPins={initialPins}
         isOrganizer={isOrganizer}
+        showNotifications
       />
     </main>
   )

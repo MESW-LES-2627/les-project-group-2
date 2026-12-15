@@ -113,6 +113,7 @@ async function TripMapContent({ params }: TripMapPageProps) {
         initialPins={initialPins}
         initialItineraryDays={initialItineraryDays}
         isOrganizer={isOrganizer}
+        showNotifications
       />
     </main>
   )

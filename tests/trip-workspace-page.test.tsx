@@ -9,6 +9,10 @@ vi.mock('next/navigation', () => ({
     redirect: vi.fn(),
 }))
 
+vi.mock('@/components/notifications/NotificationBell', () => ({
+    NotificationBell: () => null,
+}))
+
 vi.mock('next/server', () => ({
     connection: vi.fn().mockResolvedValue(undefined),
 }))

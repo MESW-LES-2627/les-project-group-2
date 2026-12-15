@@ -33,6 +33,7 @@ import { createPinAction } from '@/app/trips/actions/create-pin'
 import { addPinCommentAction, deletePinCommentAction } from '@/app/trips/actions/pin-comments'
 import { togglePinVoteAction } from '@/app/trips/actions/vote-pin'
 import { updatePinAction, deletePinAction } from '@/app/trips/actions/manage-pins'
+import { NotificationBell } from '@/components/notifications/NotificationBell'
 
 // Dynamic import of LeafletMap with SSR disabled to prevent `window is not defined`
 const DynamicLeafletMap = dynamic(() => import('./LeafletMap'), {
@@ -56,6 +57,7 @@ interface TripMapContainerProps {
   initialPins?: Pin[]
   initialItineraryDays?: ItineraryDay[]
   isOrganizer?: boolean
+  showNotifications?: boolean
 }
 
 interface MapHeaderProps {
@@ -71,6 +73,7 @@ interface MapHeaderProps {
   avatarUrl?: string | null
   isProfileOpen: boolean
   onToggleProfile: () => void
+  showNotifications: boolean
 }
 
 function MapHeader({
@@ -86,6 +89,7 @@ function MapHeader({
   avatarUrl,
   isProfileOpen,
   onToggleProfile,
+  showNotifications,
 }: MapHeaderProps) {
   return (
     <header className="absolute top-0 inset-x-0 z-[800] p-4 pointer-events-none flex items-center justify-between gap-3">
@@ -158,6 +162,7 @@ function MapHeader({
 
       {/* Right: User Profile Button & Sign Out */}
       <div className="shrink-0 pointer-events-auto flex items-center gap-2">
+        {showNotifications && <NotificationBell variant="dark" />}
         {displayName && (
           <button
             type="button"
@@ -288,6 +293,7 @@ export function TripMapContainer({
   initialPins = [],
   initialItineraryDays = [],
   isOrganizer = false,
+  showNotifications,
 }: TripMapContainerProps) {
   const [pins, setPins] = useState<Pin[]>(initialPins)
   const [selectedPin, setSelectedPin] = useState<Pin | null>(null)
@@ -810,6 +816,7 @@ export function TripMapContainer({
         avatarUrl={avatarUrl}
         isProfileOpen={isProfileOpen}
         onToggleProfile={() => setIsProfileOpen((prev) => !prev)}
+        showNotifications={showNotifications === true}
       />
 
       <PersistenceAlert
