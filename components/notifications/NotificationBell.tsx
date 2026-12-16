@@ -17,6 +17,9 @@ export function NotificationBell({ variant = 'light' }: NotificationBellProps) {
   const router = useRouter()
   const [notifications, setNotifications] = useState<TripNotification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
+  const [nextOffset, setNextOffset] = useState(0)
+  const [isLoadingOlder, setIsLoadingOlder] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -33,8 +36,14 @@ export function NotificationBell({ variant = 'light' }: NotificationBellProps) {
           return
         }
 
-        setNotifications(result.notifications ?? [])
+        const latest = result.notifications ?? []
+        setNotifications((current) => {
+          const latestIds = new Set(latest.map((notification) => notification.id))
+          return [...latest, ...current.filter((notification) => !latestIds.has(notification.id))]
+        })
         setUnreadCount(result.unreadCount ?? 0)
+        setHasMore(result.hasMore ?? false)
+        setNextOffset((current) => Math.max(current, result.nextOffset ?? 0))
         setError(null)
       } catch (loadError) {
         console.error('Unexpected error loading notifications:', loadError)
@@ -52,6 +61,31 @@ export function NotificationBell({ variant = 'light' }: NotificationBellProps) {
       window.removeEventListener('focus', refresh)
     }
   }, [])
+
+  const loadOlderNotifications = async () => {
+    setIsLoadingOlder(true)
+    setError(null)
+    try {
+      const result = await getMyNotifications(nextOffset)
+      if (result.error) {
+        setError(result.error)
+        return
+      }
+
+      const older = result.notifications ?? []
+      setNotifications((current) => {
+        const currentIds = new Set(current.map((notification) => notification.id))
+        return [...current, ...older.filter((notification) => !currentIds.has(notification.id))]
+      })
+      setHasMore(result.hasMore ?? false)
+      setNextOffset(result.nextOffset ?? nextOffset)
+    } catch (loadError) {
+      console.error('Unexpected error loading older notifications:', loadError)
+      setError('Failed to load older notifications.')
+    } finally {
+      setIsLoadingOlder(false)
+    }
+  }
 
   const handleNotificationClick = async (notification: TripNotification) => {
     setPendingId(notification.id)
@@ -151,6 +185,16 @@ export function NotificationBell({ variant = 'light' }: NotificationBellProps) {
                 </li>
               ))}
             </ul>
+          )}
+          {hasMore && (
+            <button
+              type="button"
+              disabled={isLoadingOlder}
+              onClick={() => void loadOlderNotifications()}
+              className="w-full px-4 py-3 text-sm font-semibold text-blue-700 transition hover:bg-blue-50 disabled:opacity-60"
+            >
+              {isLoadingOlder ? 'Loading…' : 'Load older notifications'}
+            </button>
           )}
         </section>
       )}

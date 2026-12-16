@@ -24,16 +24,23 @@ export interface Settlement {
   cents: number
 }
 
+export interface RecordedPayment {
+  from: string
+  to: string
+  cents: number
+}
+
 /** Up to this many members with a non-zero balance the smallest list of payments is found exactly. */
 const EXACT_LIMIT = 18
 
 /**
- * @brief Computes what every person is owed (positive) or owes (negative) after all the expenses.
- * The payer is credited with the whole amount and every participant is debited with their share.
+ * @brief Computes what every person is owed (positive) or owes (negative) after expenses and payments.
+ * The payer is credited with the whole expense and every participant is debited with their share.
  * @param expenses The expenses of the trip.
- * @return The balance of everyone that appears in an expense, largest first. They add up to zero.
+ * @param payments Payments already marked as paid.
+ * @return The balance of everyone in an expense or payment, largest first. They add up to zero.
  */
-export function computeBalances(expenses: Expense[]): Balance[] {
+export function computeBalances(expenses: Expense[], payments: RecordedPayment[] = []): Balance[] {
   const totals = new Map<string, number>()
   const add = (userId: string, cents: number) => totals.set(userId, (totals.get(userId) ?? 0) + cents)
 
@@ -42,6 +49,11 @@ export function computeBalances(expenses: Expense[]): Balance[] {
     for (const participant of expense.participants) {
       add(participant.userId, -participant.shareCents)
     }
+  }
+
+  for (const payment of payments) {
+    add(payment.from, payment.cents)
+    add(payment.to, -payment.cents)
   }
 
   return [...totals.entries()]

@@ -20,7 +20,7 @@ describe('notification server actions', () => {
     listQuery = {
       select: vi.fn(),
       order: vi.fn(),
-      limit: vi.fn(),
+      range: vi.fn(),
     }
     countQuery = {
       select: vi.fn(),
@@ -34,7 +34,7 @@ describe('notification server actions', () => {
     }
     listQuery.select.mockReturnValue(listQuery)
     listQuery.order.mockReturnValue(listQuery)
-    listQuery.limit.mockResolvedValue({
+    listQuery.range.mockResolvedValue({
       data: [
         {
           id: 'notification-1',
@@ -75,7 +75,29 @@ describe('notification server actions', () => {
         },
       ],
       unreadCount: 2,
+      hasMore: false,
+      nextOffset: 1,
     })
+  })
+
+  it('indicates when older notifications can be loaded', async () => {
+    listQuery.range.mockResolvedValueOnce({
+      data: Array.from({ length: 31 }, (_, index) => ({
+        id: `notification-${index}`,
+        trip_id: 'trip-1',
+        kind: 'dates_locked',
+        message: 'Dates have been locked.',
+        created_at: '2026-12-15T10:00:00Z',
+        read_at: null,
+      })),
+      error: null,
+    })
+
+    const result = await getMyNotifications()
+
+    expect(result.notifications).toHaveLength(30)
+    expect(result.hasMore).toBe(true)
+    expect(result.nextOffset).toBe(30)
   })
 
   it('requires authentication before reading notifications', async () => {

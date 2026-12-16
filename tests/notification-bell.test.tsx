@@ -66,4 +66,28 @@ describe('NotificationBell', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('Could not update.')
     expect(push).not.toHaveBeenCalled()
   })
+
+  it('lets members load notifications older than the first page', async () => {
+    vi.mocked(navigation.useRouter).mockReturnValue({ push } as never)
+    vi.mocked(actions.getMyNotifications)
+      .mockResolvedValueOnce({
+        notifications: [notification],
+        unreadCount: 1,
+        hasMore: true,
+        nextOffset: 30,
+      })
+      .mockResolvedValueOnce({
+        notifications: [{ ...notification, id: 'older-notification', message: 'Older update' }],
+        unreadCount: 1,
+        hasMore: false,
+        nextOffset: 31,
+      })
+
+    render(<NotificationBell />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Load older notifications' }))
+
+    expect(await screen.findByText('Older update')).toBeTruthy()
+    expect(actions.getMyNotifications).toHaveBeenLastCalledWith(30)
+  })
 })

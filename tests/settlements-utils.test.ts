@@ -88,6 +88,18 @@ describe('computeBalances', () => {
     expect(computeBalances([])).toEqual([])
   })
 
+  it('applies payments to reduce the payer debt and recipient credit', () => {
+    const expenses = [expense('dinner', 3000, 'ana', ['ana', 'bruno', 'carla'])]
+
+    expect(
+      computeBalances(expenses, [{ from: 'bruno', to: 'ana', cents: 1000 }])
+    ).toEqual([
+      { userId: 'ana', cents: 1000 },
+      { userId: 'bruno', cents: 0 },
+      { userId: 'carla', cents: -1000 },
+    ])
+  })
+
   it('always adds up to zero, whatever the amounts and participants', () => {
     const members = ['a', 'b', 'c', 'd', 'e', 'f', 'g']
     const expenses: Expense[] = []

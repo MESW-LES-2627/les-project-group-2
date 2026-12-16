@@ -4,7 +4,13 @@
  */
 
 import { formatCents, type Expense } from '@/utils/expenses'
-import { computeBalances, simplifyDebts, type Balance } from '@/utils/settlements'
+import {
+  computeBalances,
+  simplifyDebts,
+  type Balance,
+  type RecordedPayment,
+} from '@/utils/settlements'
+import { MarkSettlementPaidButton } from './mark-settlement-paid-button'
 
 interface BalancesMember {
   user_id: string
@@ -15,6 +21,9 @@ interface BalancesProps {
   members: BalancesMember[]
   expenses: Expense[]
   currentUserId: string
+  tripId?: string
+  payments?: RecordedPayment[]
+  allowMarkPaid?: boolean
 }
 
 const FORMER_MEMBER = 'A former member'
@@ -32,8 +41,14 @@ function describeBalance(cents: number, isCurrentUser: boolean): string {
  * @brief Builds the net balance of every current member (zero when they have no expenses) plus anyone
  * who left the trip but still has an open balance.
  */
-function balancesOfEveryone(members: BalancesMember[], expenses: Expense[]): Balance[] {
-  const computed = new Map(computeBalances(expenses).map((balance) => [balance.userId, balance.cents]))
+function balancesOfEveryone(
+  members: BalancesMember[],
+  expenses: Expense[],
+  payments: RecordedPayment[]
+): Balance[] {
+  const computed = new Map(
+    computeBalances(expenses, payments).map((balance) => [balance.userId, balance.cents])
+  )
   const memberIds = new Set(members.map((member) => member.user_id))
   const former = [...computed.entries()].filter(([userId, cents]) => !memberIds.has(userId) && cents !== 0)
 
@@ -48,13 +63,20 @@ function balancesOfEveryone(members: BalancesMember[], expenses: Expense[]): Bal
  * Everything is recalculated from the expenses each time the page is rendered, so it is always up to date.
  * @param props Component properties.
  */
-export function Balances({ members, expenses, currentUserId }: BalancesProps) {
+export function Balances({
+  members,
+  expenses,
+  currentUserId,
+  tripId,
+  payments = [],
+  allowMarkPaid = false,
+}: BalancesProps) {
   const names = new Map(members.map((member) => [member.user_id, member.display_name]))
   const nameOf = (userId: string, subject = true) => {
     if (userId === currentUserId) return subject ? 'You' : 'you'
     return names.get(userId) ?? FORMER_MEMBER
   }
-  const balances = balancesOfEveryone(members, expenses)
+  const balances = balancesOfEveryone(members, expenses, payments)
   const settlements = simplifyDebts(balances)
 
   return (
@@ -64,7 +86,7 @@ export function Balances({ members, expenses, currentUserId }: BalancesProps) {
         Who is owed and who owes after the shared expenses, and the fewest payments that settle everything.
       </p>
 
-      {expenses.length === 0 ? (
+      {expenses.length === 0 && payments.length === 0 ? (
         <p data-testid="balances-empty" className="mt-6 text-sm text-gray-500">
           Add an expense to see who owes whom.
         </p>
@@ -108,6 +130,17 @@ export function Balances({ members, expenses, currentUserId }: BalancesProps) {
                     <strong>{nameOf(settlement.to, false)}</strong>
                   </span>
                   <span className="font-bold text-gray-900">{formatCents(settlement.cents)}</span>
+                  {allowMarkPaid &&
+                    tripId &&
+                    settlement.from === currentUserId &&
+                    members.some((member) => member.user_id === settlement.from) &&
+                    members.some((member) => member.user_id === settlement.to) && (
+                      <MarkSettlementPaidButton
+                        tripId={tripId}
+                        recipientId={settlement.to}
+                        amountCents={settlement.cents}
+                      />
+                    )}
                 </li>
               ))}
             </ul>
