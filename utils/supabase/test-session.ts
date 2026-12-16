@@ -504,10 +504,13 @@ function canManageSessionExpense(
 }
 
 function buildExpenseValues(args: Record<string, unknown> | undefined) {
-  const participants = splitEqually(
-    args?.p_amount_cents as number,
-    (args?.p_participants as string[] | undefined) ?? []
-  ).map((share) => ({ user_id: share.userId, share_cents: share.shareCents }))
+  const customShares = args?.p_shares as Record<string, number> | undefined
+  const participants = customShares
+    ? Object.entries(customShares).map(([userId, cents]) => ({ user_id: userId, share_cents: cents }))
+    : splitEqually(
+        args?.p_amount_cents as number,
+        (args?.p_participants as string[] | undefined) ?? []
+      ).map((share) => ({ user_id: share.userId, share_cents: share.shareCents }))
 
   return {
     description: args?.p_description as string,

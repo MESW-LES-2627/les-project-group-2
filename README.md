@@ -1,5 +1,5 @@
 # PlanIt!
-
+ 
 > **A collaborative trip planning application based on standardized decision-making processes.**
 
 ---
@@ -12,6 +12,8 @@
 ---
 
 ## Project Vision
+
+The full Product Vision Board (vision, target group, needs, product and business goals) is in [`docs/iterations/3/00-product-vision.md`](docs/iterations/3/00-product-vision.md).
 
 ### The Problem
 Going out is fun; planning trips and managing logistics isn't. Many group trips are abandoned or turn stressful due to:
