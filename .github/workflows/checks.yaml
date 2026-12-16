@@ -103,6 +103,47 @@ jobs:
           set -o pipefail
           npm test 2>&1 | tee test-output.txt
 
+      - name: Publish coverage to job summary
+        if: always()
+        run: |
+          node <<'EOF'
+          const fs = require('fs');
+          const path = require('path');
+          const file = 'coverage/coverage-summary.json';
+          const out = process.env.GITHUB_STEP_SUMMARY;
+
+          if (!fs.existsSync(file)) {
+            fs.appendFileSync(out, '## Coverage\n\n_No coverage report was generated._\n');
+            process.exit(0);
+          }
+
+          const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+          const { total, ...files } = data;
+          const row = (label, m) =>
+            `| ${label} | ${m.pct}% | ${m.covered} / ${m.total} |`;
+
+          let md = '## Coverage\n\n';
+          md += '| Metric | Coverage | Covered / Total |\n|---|---|---|\n';
+          md += [
+            row('Lines', total.lines),
+            row('Statements', total.statements),
+            row('Functions', total.functions),
+            row('Branches', total.branches),
+          ].join('\n') + '\n\n';
+
+          const entries = Object.entries(files)
+            .sort((a, b) => a[1].lines.pct - b[1].lines.pct);
+
+          md += '<details><summary>Per-file coverage (lowest first)</summary>\n\n';
+          md += '| File | Lines | Statements | Functions | Branches |\n|---|---|---|---|---|\n';
+          for (const [name, m] of entries) {
+            md += `| ${path.relative(process.cwd(), name)} | ${m.lines.pct}% | ${m.statements.pct}% | ${m.functions.pct}% | ${m.branches.pct}% |\n`;
+          }
+          md += '\n</details>\n';
+
+          fs.appendFileSync(out, md);
+          EOF
+
       - name: Upload test output
         if: always()
         uses: actions/upload-artifact@v4

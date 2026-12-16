@@ -1,5 +1,5 @@
 # PlanIt!
-
+ 
 > **A collaborative trip planning application based on standardized decision-making processes.**
 
 ---
