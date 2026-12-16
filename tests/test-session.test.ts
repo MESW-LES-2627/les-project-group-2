@@ -121,6 +121,23 @@ describe('buildTestSupabaseClient', () => {
     expect(afterDelete.data).toBeNull()
   })
 
+  it('supports notification unread-count and paginated queries', async () => {
+    const client = createClient(makeSession(), vi.fn())
+
+    const notifications = await client
+      .from('trip_notifications')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .range(0, 30)
+    const unread = await client
+      .from('trip_notifications')
+      .select('id', { count: 'exact', head: true })
+      .is('read_at', null)
+
+    expect(notifications.data).toEqual([])
+    expect(unread.data).toEqual([])
+  })
+
   it('supports pin_votes insert, update, maybeSingle, select, and delete', async () => {
     const syncCookie = vi.fn()
     const client = createClient(makeSession(), syncCookie)
