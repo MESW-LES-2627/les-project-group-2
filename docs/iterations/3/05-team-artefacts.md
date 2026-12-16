@@ -4,7 +4,8 @@
 | :--- | :--- | :--- |
 | **Sprint board** | [LES Project Group 2](https://github.com/orgs/MESW-LES-2627/projects/4) · [Start and end screenshots](CLAIM.md#board) | Ready at sprint start and Done at closeout for the carried-over stories. |
 | **Definition of Done** | [Wiki: Definition of Done](https://github.com/MESW-LES-2627/les-project-group-2/wiki/Business-Model#definition-of-done) | Explicit quality gates (>90% line coverage, zero compile/lint errors, PR approval, Doxygen comments, acceptance tests) |
-| **Product Vision & Business Model** | [Wiki: Business Model](https://github.com/MESW-LES-2627/les-project-group-2/wiki/Business-Model) | Problem, solution, features and core project assumptions |
+| **Product Vision** | [Product Vision board](00-product-vision.md) | Vision, target group, needs, product and business goals |
+| **Business Model** | [Wiki: Business Model](https://github.com/MESW-LES-2627/les-project-group-2/wiki/Business-Model) | Problem, solution, features and core project assumptions |
 | **Epics and User Stories** | [Wiki: Epics and User Stories](https://github.com/MESW-LES-2627/les-project-group-2/wiki/Epics-and-User-Stories) | Breakdown of all 6 project epics and associated stories |
 | **Contributing Guide** | [`CONTRIBUTING.md`](https://github.com/MESW-LES-2627/les-project-group-2/blob/staging/CONTRIBUTING.md) | Branching, local setup, testing, review and Definition of Done |
 | **Database Migrations** | [`supabase/migrations/`](https://github.com/MESW-LES-2627/les-project-group-2/tree/staging/supabase/migrations) | Adds versioned migrations for pin categories, pin comments, shared expenses, itinerary day assignment and event scheduling. |
