@@ -226,4 +226,23 @@ describe('buildTestSupabaseClient', () => {
     await client.rpc('delete_trip_expense', { p_expense_id: expId })
     expect(session.expenses).toHaveLength(0)
   })
+
+  it('stores the custom shares of an expense when they are given', async () => {
+    const session = makeSession()
+    const client = createClient(session, vi.fn())
+
+    await client.rpc('save_trip_expense', {
+      p_trip_id: 't-1',
+      p_description: 'Dinner',
+      p_amount_cents: 1000,
+      p_paid_by: 'u-1',
+      p_participants: ['u-1', 'u-2'],
+      p_shares: { 'u-1': 700, 'u-2': 300 },
+    })
+
+    expect(session.expenses?.[0].trip_expense_participants).toEqual([
+      { user_id: 'u-1', share_cents: 700 },
+      { user_id: 'u-2', share_cents: 300 },
+    ])
+  })
 })

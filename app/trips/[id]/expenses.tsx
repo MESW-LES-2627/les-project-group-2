@@ -2,7 +2,8 @@
 
 /**
  * @file app/trips/[id]/expenses.tsx
- * @brief Shared expenses of the trip: members log what they paid, choose who shares it and see each share (US-5.1).
+ * @brief Shared expenses of the trip: members log what they paid, choose who shares it and how it is split
+ * (equally, by custom amounts or by percentages), and see each share (US-5.1, US-5.4).
  */
 
 import { useState, useTransition } from 'react'
@@ -12,8 +13,14 @@ import {
   MAX_DESCRIPTION_LENGTH,
   canManageExpense,
   formatCents,
+  parseAmountToCents,
+  parsePercentageToBasisPoints,
+  splitEqually,
+  FULL_PERCENTAGE,
+  formatPercentage,
   getMemberExpenseHistory,
   type Expense,
+  type SplitMode,
 } from '@/utils/expenses'
 
 interface ExpenseMember {
@@ -34,7 +41,15 @@ interface FormState {
   amount: string
   paidBy: string
   participants: string[]
+  splitMode: SplitMode
+  shares: Record<string, string>
 }
+
+const SPLIT_OPTIONS: Array<{ mode: SplitMode; label: string }> = [
+  { mode: 'equal', label: 'Equally' },
+  { mode: 'amounts', label: 'Custom amounts' },
+  { mode: 'percentages', label: 'Percentages' },
+]
 
 const inputClass =
   'w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-gray-900 [color-scheme:light] outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100'
@@ -61,16 +76,119 @@ function emptyForm(members: ExpenseMember[], currentUserId: string): FormState {
     amount: '',
     paidBy: currentUserId,
     participants: members.map((member) => member.user_id),
+    splitMode: 'equal',
+    shares: {},
   }
 }
 
+/**
+ * @brief Fills the form to edit an expense. An expense whose shares are not an equal split is edited as
+ * custom amounts, with the current shares already typed in.
+ * @param expense The expense to edit.
+ * @return The form state.
+ */
 function formFromExpense(expense: Expense): FormState {
+  const userIds = expense.participants.map((participant) => participant.userId)
+  const equal = splitEqually(expense.amountCents, userIds)
+  const isEqual = expense.participants.every(
+    (participant) => equal.find((share) => share.userId === participant.userId)?.shareCents === participant.shareCents
+  )
+
   return {
     description: expense.description,
     amount: (expense.amountCents / 100).toFixed(2),
     paidBy: expense.paidBy,
-    participants: expense.participants.map((participant) => participant.userId),
+    participants: userIds,
+    splitMode: isEqual ? 'equal' : 'amounts',
+    shares: isEqual
+      ? {}
+      : Object.fromEntries(
+          expense.participants.map((participant) => [participant.userId, (participant.shareCents / 100).toFixed(2)])
+        ),
   }
+}
+
+/**
+ * @brief Summarises how much of the expense the typed shares cover, so the member sees what is missing.
+ * @param form The form state.
+ * @return A short message such as "€7.00 of €10.00 assigned", or null for an equal split.
+ */
+function splitTotal(form: FormState): string | null {
+  if (form.splitMode === 'equal') return null
+
+  const values = form.participants.map((id) => form.shares[id] ?? '')
+  if (form.splitMode === 'percentages') {
+    const total = values.reduce((sum, value) => sum + (parsePercentageToBasisPoints(value) ?? 0), 0)
+    return `${formatPercentage(total)} of ${formatPercentage(FULL_PERCENTAGE)} assigned`
+  }
+
+  const total = values.reduce((sum, value) => sum + (parseAmountToCents(value) ?? 0), 0)
+  const amount = parseAmountToCents(form.amount)
+  return `${formatCents(total)} of ${amount === null ? formatCents(0) : formatCents(amount)} assigned`
+}
+
+interface SplitFieldsProps {
+  members: ExpenseMember[]
+  form: FormState
+  onChange: (form: FormState) => void
+}
+
+/**
+ * @brief Choice of split mode and, for custom splits, one field per participant.
+ * @param props Component properties.
+ */
+function SplitFields({ members, form, onChange }: SplitFieldsProps) {
+  const total = splitTotal(form)
+  const unit = form.splitMode === 'percentages' ? '%' : '€'
+
+  return (
+    <fieldset className="sm:col-span-2">
+      <legend className="mb-2 block text-sm font-medium text-gray-700">Split</legend>
+      <div className="flex flex-wrap gap-2">
+        {SPLIT_OPTIONS.map((option) => (
+          <label
+            key={option.mode}
+            className="flex cursor-pointer items-center gap-2 rounded-full border border-gray-200 bg-white px-4 py-2 text-sm text-gray-800"
+          >
+            <input
+              type="radio"
+              name="expense-split-mode"
+              checked={form.splitMode === option.mode}
+              onChange={() => onChange({ ...form, splitMode: option.mode })}
+              className="h-4 w-4 accent-blue-700"
+            />
+            {option.label}
+          </label>
+        ))}
+      </div>
+
+      {total && (
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {members
+            .filter((member) => form.participants.includes(member.user_id))
+            .map((member) => (
+              <label key={member.user_id} className="flex items-center gap-3 text-sm text-gray-700">
+                <span className="w-28 truncate">{member.display_name}</span>
+                <input
+                  aria-label={`${form.splitMode === 'percentages' ? 'Percentage' : 'Amount'} for ${member.display_name}`}
+                  inputMode="decimal"
+                  value={form.shares[member.user_id] ?? ''}
+                  onChange={(e) =>
+                    onChange({ ...form, shares: { ...form.shares, [member.user_id]: e.target.value } })
+                  }
+                  placeholder="0.00"
+                  className={inputClass}
+                />
+                <span aria-hidden="true">{unit}</span>
+              </label>
+            ))}
+          <p data-testid="split-total" className="text-sm text-gray-500 sm:col-span-2">
+            {total}
+          </p>
+        </div>
+      )}
+    </fieldset>
+  )
 }
 
 interface ExpenseFormProps {
@@ -178,6 +296,8 @@ function ExpenseForm({
           ))}
         </div>
       </fieldset>
+
+      <SplitFields members={members} form={form} onChange={onChange} />
 
       {error && (
         <p role="alert" className="text-sm text-red-700 sm:col-span-2">
@@ -341,7 +461,7 @@ export function Expenses({ tripId, members, expenses, currentUserId, isOrganizer
     <section data-testid="expenses-section" className="mt-8 rounded-3xl bg-white p-7 shadow-sm sm:p-8">
       <h2 className="text-xl font-bold text-gray-900">Expenses</h2>
       <p className="mt-1 text-sm text-gray-500">
-        Log what you paid and who shares it. Every expense is split equally between the people it is shared by.
+        Log what you paid and who shares it. Split it equally, by custom amounts or by percentages.
       </p>
 
       <ExpenseForm
