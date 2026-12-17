@@ -2,19 +2,6 @@
 
 Tracked in [Milestone 2: Minimum Viable Product (MVP)](https://github.com/MESW-LES-2627/les-project-group-2/milestone/2). Delivery status refers to [`d731ce44`](https://github.com/MESW-LES-2627/les-project-group-2/commit/d731ce44beb370486384adac2033bf57092daedd).
 
-## Summary
-
-Nine stories and 32 story points were delivered across three epics. All nine pull requests merged into `staging`, and every story has a Playwright acceptance spec.
-
-| Epic | Stories | Points | What the group can now do |
-| :--- | :--- | ---: | :--- |
-| **Epic 3: Spatial Discovery and Decisions** | US-3.4, US-3.6 | 5 | Categorize pins and comment on them. |
-| **Epic 4: Daily Itinerary and Filtering** | US-4.1, US-4.2, US-4.3, US-4.4, US-4.5 | 17 | Assign spots to days, filter the map by day and category, follow a timeline and schedule events. |
-| **Epic 5: Shared Expenses and Debt Confirmation** | US-5.1, US-5.2 | 10 | Log shared expenses and see the fewest payments that settle the group. |
-| **Total** | 9 | 32 | |
-
-The sections below list each story, then the quality work done alongside them.
-
 ## Delivered Stories
 
 | Story | Issue | Assignee | Points | Pull request | Acceptance test | Outcome |
