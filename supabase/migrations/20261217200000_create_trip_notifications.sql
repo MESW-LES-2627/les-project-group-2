@@ -22,12 +22,14 @@ grant select on public.trip_notifications to authenticated;
 grant update (read_at) on public.trip_notifications to authenticated;
 grant all on public.trip_notifications to service_role;
 
+drop policy if exists "Users can view their own trip notifications" on public.trip_notifications;
 create policy "Users can view their own trip notifications"
     on public.trip_notifications
     for select
     to authenticated
     using (recipient_id = (select auth.uid()));
 
+drop policy if exists "Users can mark their own trip notifications as read" on public.trip_notifications;
 create policy "Users can mark their own trip notifications as read"
     on public.trip_notifications
     for update
@@ -60,6 +62,7 @@ $$;
 
 revoke all on function public.notify_trip_pin_proposed() from public, anon, authenticated;
 
+drop trigger if exists pins_notify_trip_members_of_proposal on public.pins;
 create trigger pins_notify_trip_members_of_proposal
     after insert on public.pins
     for each row
@@ -88,6 +91,7 @@ $$;
 
 revoke all on function public.notify_trip_dates_locked() from public, anon, authenticated;
 
+drop trigger if exists trips_notify_members_when_dates_locked on public.trips;
 create trigger trips_notify_members_when_dates_locked
     after update of locked_start_date on public.trips
     for each row

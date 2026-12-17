@@ -513,7 +513,7 @@ export function Expenses({ tripId, members, expenses, currentUserId, isOrganizer
           <div data-testid="my-expenses-panel" className="mt-4 rounded-2xl border border-gray-100 bg-gray-50/60 p-5">
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-xl bg-white p-4 shadow-xs">
-                <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Total I paid</p>
+                <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Total I spent</p>
                 <p data-testid="my-expenses-total-paid" className="mt-1 text-lg font-bold text-gray-900">
                   {formatCents(myHistory.totalPaidCents)}
                 </p>
