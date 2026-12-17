@@ -99,7 +99,7 @@ describe('computeBalances', () => {
     const expenses = [expense('dinner', 3000, 'ana', ['ana', 'bruno', 'carla'])]
 
     expect(
-      computeBalances(expenses, [{ id: 'pay-1', from: 'bruno', to: 'ana', cents: 1000, status: 'confirmed' }])
+      computeBalances(expenses, [{ id: 'payment-1', from: 'bruno', to: 'ana', cents: 1000, status: 'confirmed' }])
     ).toEqual([
       { userId: 'ana', cents: 1000 },
       { userId: 'bruno', cents: 0 },

@@ -15,7 +15,6 @@ import {Expenses} from './expenses'
 import {Balances} from './balances'
 import {MemberPreferences} from './member-preferences'
 import {PromoteToOrganizerButton} from './promote-member-button'
-import {NotificationBell} from '@/components/notifications/NotificationBell'
 import type {DateWindow} from '@/utils/date-windows'
 import {buildAvailabilityCalendar, type AvailabilityRow} from '@/utils/availability'
 import {groupAvailableByDay} from '@/utils/best-dates'
@@ -585,16 +584,13 @@ function TripWorkspaceBody({
 
     return (
         <div className="mx-auto max-w-6xl px-6 py-8 sm:px-8">
-            <div className="flex items-center justify-between gap-4">
-                <Link
-                    href="/dashboard"
-                    className="inline-flex items-center gap-2 text-sm text-gray-500 transition hover:text-blue-700"
-                >
-                    <span>←</span>
-                    Back to my trips
-                </Link>
-                <NotificationBell />
-            </div>
+            <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-2 text-sm text-gray-500 transition hover:text-blue-700"
+            >
+                <span>←</span>
+                Back to my trips
+            </Link>
 
             <TripHeader
                 trip={trip}
@@ -655,7 +651,6 @@ function TripWorkspaceBody({
                 expenses={expenses}
                 payments={payments}
                 currentUserId={currentUserId}
-                allowMarkPaid
             />
 
             <TripSectionsList tripId={tripId} />

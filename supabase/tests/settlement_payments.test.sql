@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(21);
+select plan(23);
 
 -- Organizer (41), Ana (42) and Bruno (43) are members, 44 is an outsider.
 insert into auth.users (id, email) values
@@ -43,6 +43,21 @@ select is(
     'pending', 'The payment waits for the receiver as pending');
 
 reset role;
+select is(
+    (select count(*) from public.trip_notifications
+     where trip_id = '00000000-0000-4000-b000-000000000041'
+       and recipient_id = '00000000-0000-4000-a000-000000000042'
+       and kind = 'payment_received'),
+    1::bigint, 'The receiver is notified when a payment is marked as paid');
+
+select is(
+    (select message from public.trip_notifications
+     where trip_id = '00000000-0000-4000-b000-000000000041'
+       and recipient_id = '00000000-0000-4000-a000-000000000042'
+       and kind = 'payment_received'),
+    'payment-bruno@example.test marked a payment of €10.00 as paid to you.',
+    'The payment notification identifies the payer and amount');
+
 select is(
     public.trip_member_balance('00000000-0000-4000-b000-000000000041', '00000000-0000-4000-a000-000000000043'),
     -1000::bigint, 'A pending payment does not change the balances');

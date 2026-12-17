@@ -6,6 +6,7 @@ alter table public.trip_notifications
     check (kind in ('pin_proposed', 'dates_locked', 'payment_received'));
 
 drop policy if exists "Authenticated users can insert pins" on public.pins;
+drop policy if exists "Trip members can insert pins" on public.pins;
 create policy "Trip members can insert pins"
     on public.pins
     for insert
@@ -81,6 +82,7 @@ revoke all on public.trip_payments from public, anon, authenticated;
 grant select on public.trip_payments to authenticated;
 grant all on public.trip_payments to service_role;
 
+drop policy if exists "Trip members can view payments" on public.trip_payments;
 create policy "Trip members can view payments"
     on public.trip_payments
     for select
@@ -124,6 +126,7 @@ $$;
 
 revoke all on function public.notify_trip_payment_recipient() from public, anon, authenticated;
 
+drop trigger if exists trip_payments_notify_recipient on public.trip_payments;
 create trigger trip_payments_notify_recipient
     after insert on public.trip_payments
     for each row

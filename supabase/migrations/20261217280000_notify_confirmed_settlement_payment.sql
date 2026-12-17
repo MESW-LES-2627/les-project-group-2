@@ -1,4 +1,7 @@
 -- Notify the receiver when a settlement payment request is created (pending) in settlement_payments.
+drop trigger if exists settlement_payments_notify_recipient on public.settlement_payments;
+drop function if exists public.notify_settlement_payment_recipient();
+
 create or replace function public.notify_settlement_payment_confirmed()
 returns trigger
 language plpgsql
