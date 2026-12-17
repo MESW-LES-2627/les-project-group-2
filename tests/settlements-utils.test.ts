@@ -4,7 +4,14 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { computeBalances, simplifyDebts, type Balance, type Settlement } from '@/utils/settlements'
+import {
+  computeBalances,
+  mapPaymentRows,
+  simplifyDebts,
+  type Balance,
+  type Settlement,
+  type SettlementPayment,
+} from '@/utils/settlements'
 import { splitEqually, type Expense } from '@/utils/expenses'
 
 function expense(id: string, amountCents: number, paidBy: string, participants: string[]): Expense {
@@ -249,5 +256,65 @@ describe('simplifyDebts', () => {
 
     Object.values(remainingAfter(balances, settlements)).forEach((left) => expect(left).toBe(0))
     expect(settlements.length).toBeLessThanOrEqual(balances.length - 1)
+  })
+})
+
+describe('settlement payments', () => {
+  const dinner = expense('dinner', 3000, 'ana', ['ana', 'bruno', 'carla'])
+  const payment = (status: SettlementPayment['status'], cents = 1000): SettlementPayment => ({
+    id: 'payment-1',
+    from: 'bruno',
+    to: 'ana',
+    cents,
+    status,
+  })
+
+  it('ignores a pending payment until the receiver confirms it', () => {
+    expect(computeBalances([dinner], [payment('pending')])).toEqual(computeBalances([dinner]))
+  })
+
+  it('moves the balances of both people when a payment is confirmed', () => {
+    const balances = computeBalances([dinner], [payment('confirmed')])
+
+    expect(balances).toEqual([
+      { userId: 'ana', cents: 1000 },
+      { userId: 'bruno', cents: 0 },
+      { userId: 'carla', cents: -1000 },
+    ])
+    expect(sum(balances)).toBe(0)
+  })
+
+  it('removes the paid debt from the suggested payments', () => {
+    const before = simplifyDebts(computeBalances([dinner]))
+    const after = simplifyDebts(computeBalances([dinner], [payment('confirmed')]))
+
+    expect(before).toEqual([
+      { from: 'bruno', to: 'ana', cents: 1000 },
+      { from: 'carla', to: 'ana', cents: 1000 },
+    ])
+    expect(after).toEqual([{ from: 'carla', to: 'ana', cents: 1000 }])
+  })
+
+  it('leaves nothing to settle once every debt is paid', () => {
+    const paid: SettlementPayment[] = [
+      payment('confirmed'),
+      { id: 'payment-2', from: 'carla', to: 'ana', cents: 1000, status: 'confirmed' },
+    ]
+
+    expect(simplifyDebts(computeBalances([dinner], paid))).toEqual([])
+  })
+
+  it('maps the rows of the table, treating an unknown status as pending', () => {
+    expect(
+      mapPaymentRows([
+        { id: 'a', from_user: 'bruno', to_user: 'ana', amount_cents: 1000, status: 'confirmed' },
+        { id: 'b', from_user: 'carla', to_user: 'ana', amount_cents: 500, status: 'pending' },
+        { id: 'c', from_user: 'carla', to_user: 'ana', amount_cents: 500, status: 'unexpected' },
+      ])
+    ).toEqual([
+      { id: 'a', from: 'bruno', to: 'ana', cents: 1000, status: 'confirmed' },
+      { id: 'b', from: 'carla', to: 'ana', cents: 500, status: 'pending' },
+      { id: 'c', from: 'carla', to: 'ana', cents: 500, status: 'pending' },
+    ])
   })
 })

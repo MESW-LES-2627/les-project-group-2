@@ -24,16 +24,40 @@ export interface Settlement {
   cents: number
 }
 
+/**
+ * @brief A payment one member made to another to settle a debt (US-5.3).
+ * It is 'pending' until the receiver confirms it, and only a 'confirmed' payment changes the balances.
+ */
+export interface SettlementPayment {
+  id: string
+  from: string
+  to: string
+  cents: number
+  status: 'pending' | 'confirmed'
+}
+
+/** A row of the `settlement_payments` table, as returned by Supabase. */
+export interface SettlementPaymentRow {
+  id: string
+  from_user: string
+  to_user: string
+  amount_cents: number
+  status: string
+}
+
 /** Up to this many members with a non-zero balance the smallest list of payments is found exactly. */
 const EXACT_LIMIT = 18
 
 /**
  * @brief Computes what every person is owed (positive) or owes (negative) after all the expenses.
  * The payer is credited with the whole amount and every participant is debited with their share.
+ * A confirmed payment moves the same amount from the receiver's credit to the payer's debt, so it
+ * reduces both. Pending payments are ignored until the receiver confirms them.
  * @param expenses The expenses of the trip.
- * @return The balance of everyone that appears in an expense, largest first. They add up to zero.
+ * @param payments The payments between members. Only the confirmed ones count.
+ * @return The balance of everyone that appears in an expense or payment, largest first. They add up to zero.
  */
-export function computeBalances(expenses: Expense[]): Balance[] {
+export function computeBalances(expenses: Expense[], payments: SettlementPayment[] = []): Balance[] {
   const totals = new Map<string, number>()
   const add = (userId: string, cents: number) => totals.set(userId, (totals.get(userId) ?? 0) + cents)
 
@@ -42,6 +66,11 @@ export function computeBalances(expenses: Expense[]): Balance[] {
     for (const participant of expense.participants) {
       add(participant.userId, -participant.shareCents)
     }
+  }
+
+  for (const payment of payments.filter((p) => p.status === 'confirmed')) {
+    add(payment.from, payment.cents)
+    add(payment.to, -payment.cents)
   }
 
   return [...totals.entries()]
@@ -136,4 +165,18 @@ export function simplifyDebts(balances: Balance[]): Settlement[] {
   return groups
     .flatMap(settleGroup)
     .sort((a, b) => b.cents - a.cents || a.from.localeCompare(b.from) || a.to.localeCompare(b.to))
+}
+
+/**
+ * @brief Converts the rows of `settlement_payments` into payments.
+ * @param rows The rows returned by Supabase. Rows with an unknown status are treated as pending.
+ */
+export function mapPaymentRows(rows: SettlementPaymentRow[]): SettlementPayment[] {
+  return rows.map((row) => ({
+    id: row.id,
+    from: row.from_user,
+    to: row.to_user,
+    cents: row.amount_cents,
+    status: row.status === 'confirmed' ? 'confirmed' : 'pending',
+  }))
 }
