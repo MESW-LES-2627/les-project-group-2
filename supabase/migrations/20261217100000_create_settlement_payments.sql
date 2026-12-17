@@ -39,48 +39,6 @@ create policy "Trip members can view settlement payments"
     to authenticated
     using (public.is_trip_member(trip_id));
 
-create or replace function public.notify_settlement_payment_recipient()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-    v_payer_name text;
-begin
-    select coalesce(
-        nullif(profile.username, ''),
-        nullif(account.raw_user_meta_data ->> 'full_name', ''),
-        nullif(account.raw_user_meta_data ->> 'name', ''),
-        account.email,
-        'A trip member'
-    )
-    into v_payer_name
-    from auth.users as account
-    left join public.profiles as profile on profile.id = account.id
-    where account.id = new.from_user;
-
-    insert into public.trip_notifications (trip_id, recipient_id, kind, message)
-    values (
-        new.trip_id,
-        new.to_user,
-        'payment_received',
-        v_payer_name || ' marked a payment of €' ||
-            to_char(new.amount_cents / 100.0, 'FM9999999990.00') ||
-            ' as paid to you.'
-    );
-
-    return new;
-end;
-$$;
-
-revoke all on function public.notify_settlement_payment_recipient() from public, anon, authenticated;
-
-create trigger settlement_payments_notify_recipient
-    after insert on public.settlement_payments
-    for each row
-    execute function public.notify_settlement_payment_recipient();
-
 -- The net balance of a member in cents: positive when they are owed money, negative when they owe it.
 -- Expenses count in full, but only the confirmed payments count, so a pending payment changes nothing.
 create or replace function public.trip_member_balance(p_trip_id uuid, p_user_id uuid)
