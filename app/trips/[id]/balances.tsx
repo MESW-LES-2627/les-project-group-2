@@ -86,7 +86,15 @@ function membersYouCanPay(
 /**
  * @brief The status of a payment: waiting for the receiver, or paid.
  */
-function StatusBadge({ status, testId }: { status: SettlementPayment['status']; testId: string }) {
+function StatusBadge({
+  status,
+  testId,
+  pendingLabel = 'Pending confirmation',
+}: {
+  status: SettlementPayment['status']
+  testId: string
+  pendingLabel?: string
+}) {
   const pending = status === 'pending'
 
   return (
@@ -96,22 +104,22 @@ function StatusBadge({ status, testId }: { status: SettlementPayment['status']; 
         pending ? 'bg-amber-50 text-amber-800' : 'bg-green-50 text-green-800'
       }`}
     >
-      {pending ? 'Pending confirmation' : 'Paid'}
+      {pending ? pendingLabel : 'Paid'}
     </span>
   )
 }
 
 interface SettlementRowProps {
   settlement: Settlement
-  hasPending: boolean
+  pendingCents: number
   currentUserId: string
   nameOf: NameOf
 }
 
 /**
- * @brief One suggested payment. It shows as pending once the debtor said they paid it.
+ * @brief One suggested payment. It shows as pending once the debtor said they paid it, with the pending amount when that is only part of it.
  */
-function SettlementRow({ settlement, hasPending, currentUserId, nameOf }: SettlementRowProps) {
+function SettlementRow({ settlement, pendingCents, currentUserId, nameOf }: SettlementRowProps) {
   const youPay = settlement.from === currentUserId
 
   return (
@@ -125,7 +133,17 @@ function SettlementRow({ settlement, hasPending, currentUserId, nameOf }: Settle
       </span>
       <span className="flex items-center gap-4">
         <span className="font-bold text-gray-900">{formatCents(settlement.cents)}</span>
-        {hasPending && <StatusBadge status="pending" testId="settlement-status" />}
+        {pendingCents > 0 && (
+          <StatusBadge
+            status="pending"
+            testId="settlement-status"
+            pendingLabel={
+              pendingCents >= settlement.cents
+                ? 'Pending confirmation'
+                : `${formatCents(pendingCents)} pending confirmation`
+            }
+          />
+        )}
       </span>
     </li>
   )
@@ -175,9 +193,12 @@ export function Balances({ tripId, members, expenses, payments = [], currentUser
   }
   const balances = balancesOfEveryone(members, expenses, payments)
   const settlements = simplifyDebts(balances)
-  const pendingPairs = new Set(
-    payments.filter((payment) => payment.status === 'pending').map((payment) => `${payment.from}-${payment.to}`)
+  const pendingCents = new Map(
+    payments
+      .filter((payment) => payment.status === 'pending')
+      .map((payment) => [`${payment.from}-${payment.to}`, payment.cents] as const)
   )
+  const pendingPairs = new Set(pendingCents.keys())
   const payableMembers = membersYouCanPay(balances, members, pendingPairs, currentUserId, nameOf)
 
   return (
@@ -224,7 +245,7 @@ export function Balances({ tripId, members, expenses, payments = [], currentUser
                 <SettlementRow
                   key={`${settlement.from}-${settlement.to}`}
                   settlement={settlement}
-                  hasPending={pendingPairs.has(`${settlement.from}-${settlement.to}`)}
+                  pendingCents={pendingCents.get(`${settlement.from}-${settlement.to}`) ?? 0}
                   currentUserId={currentUserId}
                   nameOf={nameOf}
                 />

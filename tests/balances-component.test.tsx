@@ -213,6 +213,13 @@ describe('Balances', () => {
       expect(balanceOf('bruno')).toBe('Brunoowes €10.00')
     })
 
+    it('shows how much is pending when the payment covers only part of the suggested one', () => {
+      renderBalances({ payments: [{ ...pending, cents: 400 }] })
+
+      expect(screen.getByTestId('settlement-status').textContent).toBe('€4.00 pending confirmation')
+      expect(screen.getByTestId('payment-status').textContent).toBe('Pending confirmation')
+    })
+
     it('does not offer the payer to confirm their own payment, nor to mark it twice', () => {
       renderBalances({ payments: [pending], currentUserId: 'bruno' })
 
