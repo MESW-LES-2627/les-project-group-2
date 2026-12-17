@@ -19,8 +19,6 @@ interface BalancesProps {
   expenses: Expense[]
   payments?: SettlementPayment[]
   currentUserId: string
-  tripId?: string
-  payments?: RecordedPayment[]
   allowMarkPaid?: boolean
 }
 
