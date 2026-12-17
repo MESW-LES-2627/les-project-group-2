@@ -6,8 +6,9 @@ create index if not exists trip_expenses_pin_id_idx
     on public.trip_expenses (pin_id)
     where pin_id is not null;
 
--- Replace save_trip_expense to accept optional p_pin_id
+-- Replace save_trip_expense to accept optional p_pin_id and p_shares
 drop function if exists public.save_trip_expense(uuid, uuid, text, integer, uuid, uuid[]);
+drop function if exists public.save_trip_expense(uuid, uuid, text, integer, uuid, uuid[], jsonb);
 
 create or replace function public.save_trip_expense(
     p_trip_id uuid,
@@ -16,6 +17,7 @@ create or replace function public.save_trip_expense(
     p_amount_cents integer,
     p_paid_by uuid,
     p_participants uuid[],
+    p_shares jsonb default null,
     p_pin_id uuid default null
 )
 returns uuid
@@ -72,6 +74,36 @@ begin
         raise exception 'Every participant must be a member of the trip.';
     end if;
 
+    if p_shares is not null then
+        if jsonb_typeof(p_shares) <> 'object' then
+            raise exception 'The shares must be a JSON object.';
+        end if;
+
+        if exists (
+            select 1
+            from jsonb_each(p_shares) as s
+            where s.key !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+               or jsonb_typeof(s.value) <> 'number'
+               or (s.value::text)::numeric <> floor((s.value::text)::numeric)
+               or (s.value::text)::bigint <= 0
+        ) then
+            raise exception 'Every share must be a whole number of cents.';
+        end if;
+
+        if (select count(*) from jsonb_object_keys(p_shares)) <> v_count
+           or exists (
+               select 1
+               from jsonb_object_keys(p_shares) as k
+               where k::uuid <> all(v_participants)
+           ) then
+            raise exception 'The shares must be given for exactly the participants.';
+        end if;
+
+        if (select sum(s.value::text::bigint) from jsonb_each(p_shares) as s) <> p_amount_cents then
+            raise exception 'The shares must add up to the amount of the expense.';
+        end if;
+    end if;
+
     if v_expense_id is null then
         insert into public.trip_expenses (trip_id, description, amount_cents, paid_by, created_by, pin_id)
         values (p_trip_id, btrim(p_description), p_amount_cents, p_paid_by, v_caller, p_pin_id)
@@ -101,16 +133,22 @@ begin
         delete from public.trip_expense_participants where expense_id = v_expense_id;
     end if;
 
-    insert into public.trip_expense_participants (expense_id, user_id, share_cents)
-    select
-        v_expense_id,
-        participant,
-        p_amount_cents / v_count + case when idx <= p_amount_cents % v_count then 1 else 0 end
-    from unnest(v_participants) with ordinality as t(participant, idx);
+    if p_shares is null then
+        insert into public.trip_expense_participants (expense_id, user_id, share_cents)
+        select
+            v_expense_id,
+            participant,
+            p_amount_cents / v_count + case when idx <= p_amount_cents % v_count then 1 else 0 end
+        from unnest(v_participants) with ordinality as t(participant, idx);
+    else
+        insert into public.trip_expense_participants (expense_id, user_id, share_cents)
+        select v_expense_id, s.key::uuid, s.value::text::integer
+        from jsonb_each(p_shares) as s;
+    end if;
 
     return v_expense_id;
 end;
 $$;
 
-revoke all on function public.save_trip_expense(uuid, uuid, text, integer, uuid, uuid[], uuid) from public, anon;
-grant execute on function public.save_trip_expense(uuid, uuid, text, integer, uuid, uuid[], uuid) to authenticated;
+revoke all on function public.save_trip_expense(uuid, uuid, text, integer, uuid, uuid[], jsonb, uuid) from public, anon;
+grant execute on function public.save_trip_expense(uuid, uuid, text, integer, uuid, uuid[], jsonb, uuid) to authenticated;
