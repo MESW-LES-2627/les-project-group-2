@@ -19,6 +19,7 @@ interface BalancesProps {
   expenses: Expense[]
   payments?: SettlementPayment[]
   currentUserId: string
+  allowMarkPaid?: boolean
 }
 
 type NameOf = (userId: string, subject?: boolean) => string

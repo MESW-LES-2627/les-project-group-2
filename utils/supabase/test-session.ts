@@ -758,6 +758,10 @@ export function buildTestSupabaseClient(session: PlanitTestSession, cookieStore?
         limit: () => query,
         in: () => query,
         neq: () => query,
+        is: (col: string, val: unknown) => {
+          ;(query._filters as Record<string, unknown>)[col] = val
+          return query
+        },
         range: () => query,
         single: async () => {
           const filters = query._filters as Record<string, unknown>
