@@ -27,6 +27,7 @@ export interface Expense {
   amountCents: number
   paidBy: string
   createdAt: string
+  pinId?: string | null
   participants: Array<{ userId: string; shareCents: number }>
 }
 
@@ -39,6 +40,7 @@ export interface ExpenseRow {
   amount_cents: number
   paid_by: string
   created_at?: string | null
+  pin_id?: string | null
   trip_expense_participants?: Array<{ user_id: string; share_cents: number }> | null
 }
 
@@ -50,6 +52,7 @@ export interface ExpenseInput {
   amount: string
   paidBy: string
   participants: string[]
+  pinId?: string | null
   /** How the expense is split. Defaults to an equal split. */
   splitMode?: SplitMode
   /** What each participant typed: an amount in euros or a percentage, depending on the split mode. */
@@ -64,6 +67,7 @@ export interface ValidExpense {
   amountCents: number
   paidBy: string
   participants: string[]
+  pinId: string | null
   /** The share of every participant in cents. Only present for custom splits (US-5.4). */
   shares?: Record<string, number>
 }
@@ -254,35 +258,57 @@ function validateSplit(
     : validatePercentageShares(amountCents, participants, typed)
 }
 
-/**
- * @brief Validates the values of the expense form.
- * @param input The values typed by the member.
- * @return The cleaned expense, or an error message to show to the member.
- */
-export function validateExpense(input: ExpenseInput): { expense: ValidExpense } | { error: string } {
-  const description = input.description.trim()
+function validateDescription(raw: string): { value: string } | { error: string } {
+  const description = raw.trim()
   if (!description) return { error: 'Describe what the expense was for.' }
   if (description.length > MAX_DESCRIPTION_LENGTH) {
     return { error: `The description can have at most ${MAX_DESCRIPTION_LENGTH} characters.` }
   }
+  return { value: description }
+}
 
-  const amountCents = parseAmountToCents(input.amount)
+function validateAmount(raw: string): { value: number } | { error: string } {
+  const amountCents = parseAmountToCents(raw)
   if (amountCents === null || amountCents < MIN_EXPENSE_CENTS) {
     return { error: 'Enter an amount greater than zero, with at most two decimals.' }
   }
   if (amountCents > MAX_EXPENSE_CENTS) {
     return { error: `The amount can be at most ${formatCents(MAX_EXPENSE_CENTS)}.` }
   }
+  return { value: amountCents }
+}
+
+/**
+ * @brief Validates the values of the expense form.
+ * @param input The values typed by the member.
+ * @return The cleaned expense, or an error message to show to the member.
+ */
+export function validateExpense(input: ExpenseInput): { expense: ValidExpense } | { error: string } {
+  const descResult = validateDescription(input.description)
+  if ('error' in descResult) return descResult
+
+  const amountResult = validateAmount(input.amount)
+  if ('error' in amountResult) return amountResult
 
   if (!input.paidBy) return { error: 'Choose who paid.' }
 
   const participants = [...new Set(input.participants)]
   if (participants.length === 0) return { error: 'Choose at least one participant.' }
 
-  const split = validateSplit(input, amountCents, participants)
+  const pinId = input.pinId?.trim() || null
+  const split = validateSplit(input, amountResult.value, participants)
   if ('error' in split) return { error: split.error }
 
-  return { expense: { description, amountCents, paidBy: input.paidBy, participants, ...split } }
+  return {
+    expense: {
+      description: descResult.value,
+      amountCents: amountResult.value,
+      paidBy: input.paidBy,
+      participants,
+      pinId,
+      ...split,
+    },
+  }
 }
 
 /**
@@ -298,6 +324,7 @@ export function mapExpenseRows(rows: ExpenseRow[]): Expense[] {
       amountCents: row.amount_cents,
       paidBy: row.paid_by,
       createdAt: row.created_at ?? '',
+      ...(row.pin_id ? { pinId: row.pin_id } : {}),
       participants: (row.trip_expense_participants ?? []).map((participant) => ({
         userId: participant.user_id,
         shareCents: participant.share_cents,
@@ -315,6 +342,23 @@ export function mapExpenseRows(rows: ExpenseRow[]): Expense[] {
  */
 export function canManageExpense(expense: Expense, userId: string, isOrganizer: boolean): boolean {
   return isOrganizer || expense.paidBy === userId
+}
+
+/**
+ * @brief Returns all expenses linked to a specific itinerary event (pin).
+ * @param expenses All trip expenses.
+ * @param pinId The itinerary event (pin) id.
+ */
+export function getEventExpenses(expenses: Expense[], pinId: string): Expense[] {
+  return expenses.filter((expense) => expense.pinId === pinId)
+}
+
+/**
+ * @brief Sums the total cost in cents for a list of expenses.
+ * @param expenses The expenses to sum.
+ */
+export function getEventExpensesTotalCents(expenses: Expense[]): number {
+  return expenses.reduce((sum, expense) => sum + expense.amountCents, 0) 
 }
 
 export interface MemberExpenseHistoryItem {

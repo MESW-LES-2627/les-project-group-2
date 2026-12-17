@@ -33,6 +33,7 @@ import { createPinAction } from '@/app/trips/actions/create-pin'
 import { addPinCommentAction, deletePinCommentAction } from '@/app/trips/actions/pin-comments'
 import { togglePinVoteAction } from '@/app/trips/actions/vote-pin'
 import { updatePinAction, deletePinAction } from '@/app/trips/actions/manage-pins'
+import { getEventExpenses, type Expense } from '@/utils/expenses'
 import { NotificationBell } from '@/components/notifications/NotificationBell'
 
 // Dynamic import of LeafletMap with SSR disabled to prevent `window is not defined`
@@ -56,6 +57,7 @@ interface TripMapContainerProps {
   initialTrips?: UserMemberTrip[]
   initialPins?: Pin[]
   initialItineraryDays?: ItineraryDay[]
+  initialExpenses?: Expense[]
   isOrganizer?: boolean
   showNotifications?: boolean
 }
@@ -282,26 +284,40 @@ function ProfileModal({
  * @brief Simplified full-screen interactive map with search bar, profile drawer, in-place pin voting, pin editing/deletion, and confirmed spots list.
  * @param props Component properties.
  */
-export function TripMapContainer({
-  tripId = 'default',
-  currentUserId,
-  currentUserEmail,
-  currentUsername,
-  currentUserAvatar,
-  cartoApiKey,
-  initialTrips,
-  initialPins = [],
-  initialItineraryDays = [],
-  isOrganizer = false,
-  showNotifications,
-}: TripMapContainerProps) {
+function getInitialFitBounds(pins: Pin[]): Array<[number, number]> | null {
+  return pins.length > 0 ? pins.map((p) => [p.lat, p.lng]) : null
+}
+
+function isPersistentTrip(tripId: string): boolean {
+  return Boolean(tripId && tripId !== 'default')
+}
+
+/**
+ * @brief Main container for the interactive trip map.
+ * @param props Component properties.
+ */
+export function TripMapContainer(props: TripMapContainerProps) {
+  const {
+    tripId = 'default',
+    currentUserId,
+    currentUserEmail,
+    currentUsername,
+    currentUserAvatar,
+    cartoApiKey,
+    initialTrips,
+    initialPins = [],
+    initialItineraryDays = [],
+    initialExpenses = [],
+    isOrganizer = false,
+    showNotifications,
+  } = props
   const [pins, setPins] = useState<Pin[]>(initialPins)
   const [selectedPin, setSelectedPin] = useState<Pin | null>(null)
   const [editingPin, setEditingPin] = useState<Pin | null>(null)
   const [pendingPin, setPendingPin] = useState<NewPinDraft | null>(null)
   const [flyToTarget, setFlyToTarget] = useState<{ lat: number; lng: number; zoom?: number } | null>(null)
   const [fitBoundsTarget, setFitBoundsTarget] = useState<Array<[number, number]> | null>(() =>
-    initialPins.length > 0 ? initialPins.map((p) => [p.lat, p.lng]) : null
+    getInitialFitBounds(initialPins)
   )
   const [activeItineraryDayId, setActiveItineraryDayId] = useState<string | null>(null)
   const [selectedCategories, setSelectedCategories] = useState<PinCategory[]>([])
@@ -314,7 +330,7 @@ export function TripMapContainer({
   const [persistenceError, setPersistenceError] = useState<string | null>(null)
 
   // The demo map ('default') has no database row; only real trips are persisted.
-  const shouldPersist = Boolean(tripId && tripId !== 'default')
+  const shouldPersist = isPersistentTrip(tripId)
 
   const { username, avatarUrl, displayName } = resolveDisplayProfile(
     updatedUsername,
@@ -333,10 +349,7 @@ export function TripMapContainer({
         ) {
           return false
         }
-        if (selectedCategories.length > 0 && !selectedCategories.includes(pin.category)) {
-          return false
-        }
-        return true
+        return !(selectedCategories.length > 0 && !selectedCategories.includes(pin.category))
       }),
     [activeItineraryDayId, pins, selectedCategories]
   )
@@ -899,6 +912,7 @@ export function TripMapContainer({
           currentUserEmail={currentUserEmail}
           currentUserId={currentUserId}
           isOrganizer={isOrganizer}
+          expenses={getEventExpenses(initialExpenses, selectedPin.id)}
           onVoteChange={handleVoteChange}
           onConfirmToggle={handleConfirmToggle}
           onEdit={(pin) => setEditingPin(pin)}

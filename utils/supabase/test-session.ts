@@ -68,6 +68,7 @@ export interface PlanitTestSession {
     amount_cents: number
     paid_by: string
     created_at?: string | null
+    pin_id?: string | null
     trip_expense_participants: Array<{ user_id: string; share_cents: number }>
   }>
   settlementPayments?: Array<{
@@ -513,20 +514,26 @@ function canManageSessionExpense(
   return expense.paid_by === userId || trip?.organizer_id === userId
 }
 
-function buildExpenseValues(args: Record<string, unknown> | undefined) {
-  const customShares = args?.p_shares as Record<string, number> | undefined
-  const participants = customShares
-    ? Object.entries(customShares).map(([userId, cents]) => ({ user_id: userId, share_cents: cents }))
-    : splitEqually(
-        args?.p_amount_cents as number,
-        (args?.p_participants as string[] | undefined) ?? []
-      ).map((share) => ({ user_id: share.userId, share_cents: share.shareCents }))
+function buildExpenseParticipants(args: Record<string, unknown>) {
+  const customShares = args.p_shares as Record<string, number> | undefined
+  if (customShares) {
+    return Object.entries(customShares).map(([userId, cents]) => ({ user_id: userId, share_cents: cents }))
+  }
+  const amountCents = args.p_amount_cents as number
+  const participantIds = (args.p_participants as string[] | undefined) ?? []
+  return splitEqually(amountCents, participantIds).map((share) => ({
+    user_id: share.userId,
+    share_cents: share.shareCents,
+  }))
+}
 
+function buildExpenseValues(args: Record<string, unknown> = {}) {
   return {
-    description: args?.p_description as string,
-    amount_cents: args?.p_amount_cents as number,
-    paid_by: args?.p_paid_by as string,
-    trip_expense_participants: participants,
+    description: args.p_description as string,
+    amount_cents: args.p_amount_cents as number,
+    paid_by: args.p_paid_by as string,
+    pin_id: (args.p_pin_id as string | null) ?? null,
+    trip_expense_participants: buildExpenseParticipants(args),
   }
 }
 
