@@ -89,7 +89,7 @@ test.describe('US-5.2: View Simplified Debt Settlements', () => {
     // Added: Carla pays 10.00 for the three of them.
     await page.getByLabel('What was it for?').fill('Tickets')
     await page.getByLabel('Amount (€)').fill('10')
-    await page.getByLabel('Paid by').selectOption('carla-1')
+    await page.getByLabel('Who paid?').selectOption('carla-1')
     await page.getByRole('button', { name: 'Add expense' }).click()
     await expect(page.getByTestId('balance-carla-1')).toContainText('owes €9.33')
     await expect(page.getByTestId('balance-ana-1')).toContainText('are owed €16.66')

@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_EXPENSE_CENTS,
   canManageExpense,
+  describeMemberPosition,
   formatCents,
   getMemberExpenseHistory,
   mapExpenseRows,
@@ -414,5 +415,61 @@ describe('getMemberExpenseHistory', () => {
     expect(history.items).toEqual([])
     expect(history.totalPaidCents).toBe(0)
     expect(history.totalShareCents).toBe(0)
+  })
+})
+
+describe('describeMemberPosition', () => {
+  const dinner: Expense = {
+    id: 'e1',
+    description: 'Dinner',
+    amountCents: 5000,
+    paidBy: 'ana',
+    createdAt: '',
+    participants: [
+      { userId: 'ana', shareCents: 1000 },
+      { userId: 'bruno', shareCents: 4000 },
+    ],
+  }
+
+  it('tells the payer what they are owed', () => {
+    expect(describeMemberPosition(dinner, 'ana', 'Ana')).toBe(
+      'You paid €50.00 and your share is €10.00, so you are owed €40.00.'
+    )
+  })
+
+  it('tells a participant what they owe the payer', () => {
+    expect(describeMemberPosition(dinner, 'bruno', 'Ana')).toBe(
+      'Ana paid €50.00 and your share is €40.00, so you owe Ana €40.00.'
+    )
+  })
+
+  it('handles a payer who is not part of the expense', () => {
+    const forOthers = { ...dinner, participants: [{ userId: 'bruno', shareCents: 5000 }] }
+
+    expect(describeMemberPosition(forOthers, 'ana', 'Ana')).toBe(
+      'You paid €50.00 for others, so you are owed €50.00.'
+    )
+  })
+
+  it('handles a payer who keeps the whole amount', () => {
+    const mine = { ...dinner, participants: [{ userId: 'ana', shareCents: 5000 }] }
+
+    expect(describeMemberPosition(mine, 'ana', 'Ana')).toBe(
+      'You paid €50.00 and it is all yours, so nobody owes you.'
+    )
+  })
+
+  it('handles a member who is not part of the expense', () => {
+    expect(describeMemberPosition(dinner, 'carla', 'Ana')).toBe(
+      'Ana paid €50.00. You are not part of this expense.'
+    )
+  })
+
+  it('handles a participant with a zero share', () => {
+    const zero = { ...dinner, participants: [...dinner.participants, { userId: 'carla', shareCents: 0 }] }
+
+    expect(describeMemberPosition(zero, 'carla', 'Ana')).toBe(
+      'Ana paid €50.00 and your share is €0.00, so you owe nothing.'
+    )
   })
 })

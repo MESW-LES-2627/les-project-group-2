@@ -120,7 +120,9 @@ describe('US-5.4 Acceptance Tests: Custom Expense Split', () => {
     expect(item.textContent).toContain('Ana · €5.00')
     expect(item.textContent).toContain('Bruno · €10.50')
     expect(item.textContent).toContain('Carla · €14.50')
-    expect(screen.getByTestId('expense-my-share').textContent).toBe('Your share: €5.00')
+    expect(screen.getByTestId('expense-my-share').textContent).toBe(
+      'You paid €30.00 and your share is €5.00, so you are owed €25.00.'
+    )
   })
 
   it('AC1: percentages are converted to amounts', async () => {

@@ -8,12 +8,17 @@
  */
 
 import React from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { Balances } from '@/app/trips/[id]/balances'
 import { Expenses } from '@/app/trips/[id]/expenses'
 import { splitEqually, type Expense } from '@/utils/expenses'
 import { computeBalances } from '@/utils/settlements'
+
+vi.mock('@/app/trips/actions/settlements', () => ({
+  markPaymentAsPaid: vi.fn(),
+  respondToPayment: vi.fn(),
+}))
 
 const members = [
   { user_id: 'ana', display_name: 'Ana' },
@@ -45,13 +50,16 @@ function renderPage(expenses: Expense[], currentUserId = 'ana') {
         currentUserId={currentUserId}
         isOrganizer={false}
       />
-      <Balances members={members} expenses={expenses} currentUserId={currentUserId} />
+      <Balances tripId="trip-1" members={members} expenses={expenses} currentUserId={currentUserId} />
     </>
   )
 }
 
 const balanceText = (userId: string) => screen.getByTestId(`balance-${userId}`).textContent
-const payments = () => screen.queryAllByTestId('settlement').map((item) => item.textContent)
+/** The text of a suggested payment, without its status badge or button. */
+const summaryOf = (item: HTMLElement) =>
+  (item.textContent ?? '').replace(/(Mark as paid|Pending confirmation)$/, '')
+const payments = () => screen.queryAllByTestId('settlement').map(summaryOf)
 
 describe('US-5.2 Acceptance Tests: View Simplified Debt Settlements', () => {
   afterEach(() => {
@@ -116,7 +124,7 @@ describe('US-5.2 Acceptance Tests: View Simplified Debt Settlements', () => {
       rerender(
         <>
           <Expenses tripId="trip-1" members={members} expenses={expenses} currentUserId="ana" isOrganizer={false} />
-          <Balances members={members} expenses={expenses} currentUserId="ana" />
+          <Balances tripId="trip-1" members={members} expenses={expenses} currentUserId="ana" />
         </>
       )
 
@@ -150,7 +158,7 @@ describe('US-5.2 Acceptance Tests: View Simplified Debt Settlements', () => {
 
     const owed = balances.filter((balance) => balance.cents > 0).reduce((total, balance) => total + balance.cents, 0)
     const amounts = screen.getAllByTestId('settlement').map((item) => {
-      const match = (item.textContent ?? '').match(/€([\d,]+\.\d{2})$/)
+      const match = summaryOf(item).match(/€([\d,]+\.\d{2})$/)
       expect(match).not.toBeNull()
       return Number(match![1].replace(/[,.]/g, ''))
     })

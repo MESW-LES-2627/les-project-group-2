@@ -69,6 +69,7 @@ describe('Trip workspace page', () => {
     let availabilityQuery: Query
     let itineraryQuery: Query
     let expensesQuery: Query
+    let paymentsQuery: Query
     let getUser: ReturnType<typeof vi.fn>
     let getTripMembers: ReturnType<typeof vi.fn>
 
@@ -137,6 +138,17 @@ describe('Trip workspace page', () => {
         expensesQuery.eq.mockReturnValue(expensesQuery)
         expensesQuery.order.mockResolvedValue({data: [], error: null})
 
+        paymentsQuery = {
+            select: vi.fn(),
+            eq: vi.fn(),
+            maybeSingle: vi.fn(),
+            order: vi.fn(),
+            range: vi.fn(),
+        }
+        paymentsQuery.select.mockReturnValue(paymentsQuery)
+        paymentsQuery.eq.mockReturnValue(paymentsQuery)
+        paymentsQuery.order.mockResolvedValue({data: [], error: null})
+
         getUser = vi.fn().mockResolvedValue({
             data: {user: {id: 'user-1'}},
             error: null,
@@ -165,6 +177,7 @@ describe('Trip workspace page', () => {
                 if (table === 'trip_availability') return availabilityQuery
                 if (table === 'trip_itinerary_days') return itineraryQuery
                 if (table === 'trip_expenses') return expensesQuery
+                if (table === 'settlement_payments') return paymentsQuery
                 if (table === 'trip_member_preferences') {
                     return {select: () => ({eq: async () => ({data: [], error: null})})}
                 }
@@ -457,7 +470,7 @@ describe('Trip workspace page', () => {
         await renderContent()
 
         expect(screen.getByTestId('expense-expense-1').textContent).toContain('Dinner')
-        expect(screen.getByTestId('expense-my-share').textContent).toBe('Your share: €15.00')
+        expect(screen.getByTestId('expense-my-share').textContent).toContain('your share is €15.00')
         expect(expensesQuery.eq).toHaveBeenCalledWith('trip_id', 'trip-1')
     })
 
@@ -470,6 +483,46 @@ describe('Trip workspace page', () => {
 
         expect(screen.getByText('Could not load expenses')).toBeTruthy()
         expect(consoleError).toHaveBeenCalledWith('Error fetching expenses:', databaseError)
+    })
+
+    it('shows the payments of the trip with their status', async () => {
+        expensesQuery.order.mockResolvedValue({
+            data: [
+                {
+                    id: 'expense-1',
+                    description: 'Dinner',
+                    amount_cents: 3000,
+                    paid_by: 'user-1',
+                    created_at: '2026-11-20T20:00:00Z',
+                    trip_expense_participants: [
+                        {user_id: 'user-1', share_cents: 1500},
+                        {user_id: 'member-2', share_cents: 1500},
+                    ],
+                },
+            ],
+            error: null,
+        })
+        paymentsQuery.order.mockResolvedValue({
+            data: [{id: 'payment-1', from_user: 'member-2', to_user: 'user-1', amount_cents: 1500, status: 'pending'}],
+            error: null,
+        })
+
+        await renderContent()
+
+        expect(screen.getByTestId('payment').textContent).toContain('Trip Member paid you')
+        expect(screen.getByTestId('payment-status').textContent).toBe('Pending confirmation')
+        expect(paymentsQuery.eq).toHaveBeenCalledWith('trip_id', 'trip-1')
+    })
+
+    it('renders an error message when the payments query fails', async () => {
+        const databaseError = {message: 'Payments unavailable'}
+        paymentsQuery.order.mockResolvedValueOnce({data: null, error: databaseError})
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+        await renderContent()
+
+        expect(screen.getByText('Could not load payments')).toBeTruthy()
+        expect(consoleError).toHaveBeenCalledWith('Error fetching settlement payments:', databaseError)
     })
 
     it('shows best-date suggestions to the organizer only', async () => {
