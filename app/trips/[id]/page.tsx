@@ -22,7 +22,6 @@ import {groupAvailableByDay} from '@/utils/best-dates'
 import {mapExpenseRows, type Expense, type ExpenseRow} from '@/utils/expenses'
 import {mapPaymentRows, type SettlementPayment, type SettlementPaymentRow} from '@/utils/settlements'
 import type {MemberPreference} from '@/utils/member-preferences'
-import type {RecordedPayment} from '@/utils/settlements'
 
 type TripWorkspacePageProps = {
     params: Promise<{ id: string }>

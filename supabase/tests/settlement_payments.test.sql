@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(19);
+select plan(21);
 
 -- Organizer (41), Ana (42) and Bruno (43) are members, 44 is an outsider.
 insert into auth.users (id, email) values
@@ -87,6 +87,15 @@ $$, 'The receiver can confirm a pending payment');
 select is(
     (select status from public.settlement_payments),
     'confirmed', 'A confirmed payment is shown as paid');
+
+select is(
+    (select count(*)::integer from public.trip_notifications where kind = 'payment_received'),
+    1, 'Confirming a settlement payment creates a payment_received notification for the receiver');
+
+select is(
+    (select message from public.trip_notifications where kind = 'payment_received'),
+    'payment-bruno@example.test marked a payment of €10.00 as paid to you.',
+    'The settlement payment notification identifies the payer and amount');
 
 reset role;
 select is(
