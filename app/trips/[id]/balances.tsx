@@ -6,7 +6,7 @@
 
 import { formatCents, type Expense } from '@/utils/expenses'
 import { computeBalances, simplifyDebts, type Balance, type Settlement, type SettlementPayment } from '@/utils/settlements'
-import { MarkPaidButton, PaymentResponseButtons } from './payment-actions'
+import { PaymentForm, PaymentResponseButtons, type PayableMember } from './payment-actions'
 
 interface BalancesMember {
   user_id: string
@@ -54,6 +54,36 @@ function balancesOfEveryone(
 }
 
 /**
+ * @brief The members the current user can say they paid: they owe money, the other member is owed money and
+ * no payment to them is waiting for confirmation. A payment cannot be larger than what either side has open.
+ */
+function membersYouCanPay(
+  balances: Balance[],
+  members: BalancesMember[],
+  pendingPairs: Set<string>,
+  currentUserId: string,
+  nameOf: NameOf
+): PayableMember[] {
+  const debt = -(balances.find((balance) => balance.userId === currentUserId)?.cents ?? 0)
+  if (debt <= 0) return []
+
+  const memberIds = new Set(members.map((member) => member.user_id))
+  return balances
+    .filter(
+      (balance) =>
+        balance.cents > 0 &&
+        memberIds.has(balance.userId) &&
+        !pendingPairs.has(`${currentUserId}-${balance.userId}`)
+    )
+    .map((balance) => ({
+      userId: balance.userId,
+      name: nameOf(balance.userId, false),
+      maxCents: Math.min(debt, balance.cents),
+    }))
+    .sort((a, b) => b.maxCents - a.maxCents || a.userId.localeCompare(b.userId))
+}
+
+/**
  * @brief The status of a payment: waiting for the receiver, or paid.
  */
 function StatusBadge({ status, testId }: { status: SettlementPayment['status']; testId: string }) {
@@ -72,7 +102,6 @@ function StatusBadge({ status, testId }: { status: SettlementPayment['status']; 
 }
 
 interface SettlementRowProps {
-  tripId: string
   settlement: Settlement
   hasPending: boolean
   currentUserId: string
@@ -80,9 +109,9 @@ interface SettlementRowProps {
 }
 
 /**
- * @brief One suggested payment. The debtor can mark it as paid, and it shows as pending once they did.
+ * @brief One suggested payment. It shows as pending once the debtor said they paid it.
  */
-function SettlementRow({ tripId, settlement, hasPending, currentUserId, nameOf }: SettlementRowProps) {
+function SettlementRow({ settlement, hasPending, currentUserId, nameOf }: SettlementRowProps) {
   const youPay = settlement.from === currentUserId
 
   return (
@@ -97,14 +126,6 @@ function SettlementRow({ tripId, settlement, hasPending, currentUserId, nameOf }
       <span className="flex items-center gap-4">
         <span className="font-bold text-gray-900">{formatCents(settlement.cents)}</span>
         {hasPending && <StatusBadge status="pending" testId="settlement-status" />}
-        {youPay && !hasPending && (
-          <MarkPaidButton
-            tripId={tripId}
-            toUserId={settlement.to}
-            toName={nameOf(settlement.to, false)}
-            cents={settlement.cents}
-          />
-        )}
       </span>
     </li>
   )
@@ -157,6 +178,7 @@ export function Balances({ tripId, members, expenses, payments = [], currentUser
   const pendingPairs = new Set(
     payments.filter((payment) => payment.status === 'pending').map((payment) => `${payment.from}-${payment.to}`)
   )
+  const payableMembers = membersYouCanPay(balances, members, pendingPairs, currentUserId, nameOf)
 
   return (
     <section data-testid="balances-section" className="mt-8 rounded-3xl bg-white p-7 shadow-sm sm:p-8">
@@ -201,7 +223,6 @@ export function Balances({ tripId, members, expenses, payments = [], currentUser
               {settlements.map((settlement) => (
                 <SettlementRow
                   key={`${settlement.from}-${settlement.to}`}
-                  tripId={tripId}
                   settlement={settlement}
                   hasPending={pendingPairs.has(`${settlement.from}-${settlement.to}`)}
                   currentUserId={currentUserId}
@@ -210,6 +231,8 @@ export function Balances({ tripId, members, expenses, payments = [], currentUser
               ))}
             </ul>
           )}
+
+          {payableMembers.length > 0 && <PaymentForm tripId={tripId} options={payableMembers} />}
 
           {payments.length > 0 && (
             <>

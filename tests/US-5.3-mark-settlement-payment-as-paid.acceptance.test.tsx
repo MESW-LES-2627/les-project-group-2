@@ -128,26 +128,26 @@ describe('US-5.3 Acceptance Tests: Mark Settlement Payment as Paid', () => {
     renderAs('bruno')
     expect(screen.getAllByTestId('settlement')).toHaveLength(2)
 
-    await clickWhenReady('Mark payment to Ana as paid')
+    await clickWhenReady('Mark as paid')
 
     const payment = await screen.findByTestId('payment')
     expect(payment.textContent).toContain('You paid Ana')
     expect(within(payment).getByTestId('payment-status').textContent).toBe('Pending confirmation')
-    expect(screen.queryByRole('button', { name: 'Mark payment to Ana as paid' })).toBeNull()
+    expect(screen.queryByTestId('payment-form')).toBeNull()
     expect(screen.getByTestId('settlement-status').textContent).toBe('Pending confirmation')
     // Nothing is settled until the receiver confirms it.
     expect(balanceText('bruno')).toContain('owe €10.00')
   })
 
-  it('AC1: I can only mark my own debts as paid', () => {
+  it('AC1: I can only say I paid when I owe money', () => {
     renderAs('ana')
 
-    expect(screen.queryByRole('button', { name: /Mark payment/ })).toBeNull()
+    expect(screen.queryByTestId('payment-form')).toBeNull()
   })
 
   it('AC2: when the receiver confirms a pending payment, then it is "Paid" and the balances are updated', async () => {
     renderAs('bruno')
-    await clickWhenReady('Mark payment to Ana as paid')
+    await clickWhenReady('Mark as paid')
     await screen.findByTestId('payment')
     cleanup()
 
@@ -169,7 +169,7 @@ describe('US-5.3 Acceptance Tests: Mark Settlement Payment as Paid', () => {
 
   it('AC3: when the receiver rejects a pending payment, then it goes back to unpaid', async () => {
     renderAs('bruno')
-    await clickWhenReady('Mark payment to Ana as paid')
+    await clickWhenReady('Mark as paid')
     await screen.findByTestId('payment')
     cleanup()
 
@@ -181,13 +181,14 @@ describe('US-5.3 Acceptance Tests: Mark Settlement Payment as Paid', () => {
     cleanup()
 
     renderAs('bruno')
-    expect(screen.getByRole('button', { name: 'Mark payment to Ana as paid' })).toBeTruthy()
+    expect(screen.getByTestId('payment-form')).toBeTruthy()
+    expect((screen.getByLabelText('Who did you pay?') as HTMLSelectElement).value).toBe('ana')
     expect(screen.queryByTestId('settlement-status')).toBeNull()
   })
 
   it('only the receiver of a pending payment can confirm or reject it', async () => {
     renderAs('bruno')
-    await clickWhenReady('Mark payment to Ana as paid')
+    await clickWhenReady('Mark as paid')
     await screen.findByTestId('payment')
 
     expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()

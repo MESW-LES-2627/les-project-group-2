@@ -2,11 +2,12 @@
 
 /**
  * @file app/trips/[id]/payment-actions.tsx
- * @brief Buttons to mark a settlement payment as paid and to confirm or reject it (US-5.3).
+ * @brief Form to say who you paid, and buttons to confirm or reject a payment (US-5.3).
  */
 
 import { useState, useTransition } from 'react'
 import { markPaymentAsPaid, respondToPayment, type SettlementPaymentResult } from '@/app/trips/actions/settlements'
+import { formatCents, parseAmountToCents } from '@/utils/expenses'
 
 const buttonClass =
   'rounded-full px-4 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-60'
@@ -43,33 +44,107 @@ function ActionError({ message }: { message: string | null }) {
   )
 }
 
-interface MarkPaidButtonProps {
-  tripId: string
-  toUserId: string
-  toName: string
-  cents: number
+/** A member the current user can pay, and the most they can pay them (what both sides have open). */
+export interface PayableMember {
+  userId: string
+  name: string
+  maxCents: number
 }
 
+interface PaymentFormProps {
+  tripId: string
+  options: PayableMember[]
+}
+
+const fieldClass =
+  'w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900 [color-scheme:light] outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100'
+
 /**
- * @brief Lets the debtor say they paid. The payment then waits for the receiver to confirm it.
+ * @brief Lets a member who owes money say who they paid and how much. The payment then waits for the
+ * receiver to confirm it. The amount starts as the most they can pay that person.
  * @param props Component properties.
  */
-export function MarkPaidButton({ tripId, toUserId, toName, cents }: MarkPaidButtonProps) {
+export function PaymentForm({ tripId, options }: PaymentFormProps) {
+  const [toUserId, setToUserId] = useState('')
+  const [amount, setAmount] = useState<string | null>(null)
+  const [localError, setLocalError] = useState<string | null>(null)
   const { error, isPending, run } = usePaymentAction()
 
+  const selected = options.find((option) => option.userId === toUserId) ?? options[0]
+  const shownAmount = amount ?? (selected.maxCents / 100).toFixed(2)
+
+  const submit = () => {
+    const cents = parseAmountToCents(shownAmount)
+    if (cents === null || cents < 1) {
+      setLocalError('Enter an amount greater than zero, with at most two decimals.')
+      return
+    }
+    if (cents > selected.maxCents) {
+      setLocalError(`You can pay ${selected.name} at most ${formatCents(selected.maxCents)}.`)
+      return
+    }
+
+    setLocalError(null)
+    run(async () => {
+      const result = await markPaymentAsPaid(tripId, selected.userId, cents)
+      if (result.success) setAmount(null)
+      return result
+    })
+  }
+
   return (
-    <div className="text-right">
+    <form
+      data-testid="payment-form"
+      onSubmit={(e) => {
+        e.preventDefault()
+        submit()
+      }}
+      className="mt-4 grid gap-3 rounded-2xl bg-gray-50 p-4 sm:grid-cols-[1fr_9rem_auto] sm:items-end"
+    >
+      <div>
+        <label htmlFor="payment-receiver" className="mb-1 block text-xs font-medium text-gray-600">
+          Who did you pay?
+        </label>
+        <select
+          id="payment-receiver"
+          value={selected.userId}
+          onChange={(e) => {
+            setToUserId(e.target.value)
+            setAmount(null)
+            setLocalError(null)
+          }}
+          className={fieldClass}
+        >
+          {options.map((option) => (
+            <option key={option.userId} value={option.userId}>
+              {option.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label htmlFor="payment-amount" className="mb-1 block text-xs font-medium text-gray-600">
+          Payment amount (€)
+        </label>
+        <input
+          id="payment-amount"
+          inputMode="decimal"
+          value={shownAmount}
+          onChange={(e) => setAmount(e.target.value)}
+          className={fieldClass}
+        />
+      </div>
       <button
-        type="button"
+        type="submit"
         disabled={isPending}
-        aria-label={`Mark payment to ${toName} as paid`}
-        onClick={() => run(() => markPaymentAsPaid(tripId, toUserId, cents))}
-        className={`${buttonClass} bg-blue-700 text-white hover:bg-blue-800`}
+        className={`${buttonClass} bg-blue-700 py-2.5 text-white hover:bg-blue-800`}
       >
         {isPending ? 'Saving...' : 'Mark as paid'}
       </button>
-      <ActionError message={error} />
-    </div>
+      <div className="sm:col-span-3">
+        <ActionError message={localError ?? error} />
+      </div>
+    </form>
   )
 }
 

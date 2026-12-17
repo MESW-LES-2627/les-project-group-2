@@ -61,13 +61,15 @@ test.describe('US-5.3: Mark Settlement Payment as Paid', () => {
     await page.goto('/trips/trip-503')
 
     await expect(page.getByTestId('settlement')).toHaveCount(2)
-    await page.getByRole('button', { name: 'Mark payment to Ana as paid' }).click()
+    await expect(page.getByLabel('Who did you pay?')).toHaveValue('ana-1')
+    await expect(page.getByLabel('Payment amount (€)')).toHaveValue('10.00')
+    await page.getByRole('button', { name: 'Mark as paid' }).click()
 
     const payment = page.getByTestId('payment')
     await expect(payment).toContainText('You paid Ana')
     await expect(payment).toContainText('€10.00')
     await expect(payment.getByTestId('payment-status')).toHaveText('Pending confirmation')
-    await expect(page.getByRole('button', { name: 'Mark payment to Ana as paid' })).toHaveCount(0)
+    await expect(page.getByTestId('payment-form')).toHaveCount(0)
     // Nothing is settled until Ana confirms it.
     await expect(page.getByTestId('balance-bruno-1')).toContainText('owe €10.00')
   })

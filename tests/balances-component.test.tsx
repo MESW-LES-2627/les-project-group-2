@@ -144,11 +144,61 @@ describe('Balances', () => {
     const pending = { id: 'p1', from: 'bruno', to: 'ana', cents: 1000, status: 'pending' as const }
     const paid = { id: 'p2', from: 'carla', to: 'ana', cents: 1000, status: 'confirmed' as const }
 
-    it('shows a Mark as paid button only on the debts of the current user', () => {
-      renderBalances({ currentUserId: 'bruno' })
+    it('offers the payment form only to a member who owes money', () => {
+      renderBalances({ currentUserId: 'ana' })
+      expect(screen.queryByTestId('payment-form')).toBeNull()
+      cleanup()
 
-      const buttons = screen.getAllByRole('button')
-      expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Mark payment to Ana as paid'])
+      renderBalances({ currentUserId: 'bruno' })
+      expect(screen.getByTestId('payment-form')).toBeTruthy()
+      expect(screen.queryAllByRole('button').map((button) => button.textContent)).toEqual(['Mark as paid'])
+    })
+
+    it('lets a member who owes several people choose who they paid, from those who are owed', () => {
+      renderBalances({
+        currentUserId: 'bruno',
+        expenses: [
+          expense('dinner', 3000, 'ana', ['ana', 'bruno']),
+          expense('taxi', 2000, 'carla', ['carla', 'bruno']),
+        ],
+      })
+
+      const receiver = screen.getByLabelText('Who did you pay?') as HTMLSelectElement
+      expect([...receiver.options].map((option) => option.text)).toEqual(['Ana', 'Carla'])
+      expect((screen.getByLabelText('Payment amount (€)') as HTMLInputElement).value).toBe('15.00')
+    })
+
+    it('does not offer someone the member already paid, nor someone who owes money', () => {
+      renderBalances({
+        currentUserId: 'bruno',
+        expenses: [
+          expense('dinner', 3000, 'ana', ['ana', 'bruno']),
+          expense('taxi', 2000, 'carla', ['carla', 'bruno']),
+        ],
+        payments: [{ id: 'p1', from: 'bruno', to: 'ana', cents: 500, status: 'pending' }],
+      })
+
+      const receiver = screen.getByLabelText('Who did you pay?') as HTMLSelectElement
+      expect([...receiver.options].map((option) => option.text)).toEqual(['Carla'])
+    })
+
+    it('limits the payment to what the member owes when that is less than what the other is owed', () => {
+      renderBalances({
+        currentUserId: 'bruno',
+        expenses: [expense('dinner', 3000, 'ana', ['ana', 'bruno', 'carla'])],
+      })
+
+      // Ana is owed €20.00 but Bruno only owes €10.00.
+      expect((screen.getByLabelText('Payment amount (€)') as HTMLInputElement).value).toBe('10.00')
+    })
+
+    it('hides the form when every member the user owes already has a pending payment', () => {
+      renderBalances({
+        currentUserId: 'bruno',
+        payments: [{ id: 'p1', from: 'bruno', to: 'ana', cents: 1000, status: 'pending' }],
+      })
+
+      expect(screen.queryByTestId('payment-form')).toBeNull()
     })
 
     it('shows a pending payment as pending and offers the receiver to confirm or reject it', () => {
@@ -166,7 +216,8 @@ describe('Balances', () => {
     it('does not offer the payer to confirm their own payment, nor to mark it twice', () => {
       renderBalances({ payments: [pending], currentUserId: 'bruno' })
 
-      expect(screen.queryByRole('button')).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Confirm' })).toBeNull()
+      expect(screen.queryByTestId('payment-form')).toBeNull()
       expect(screen.getByTestId('payment').textContent).toContain('You paid Ana')
     })
 
