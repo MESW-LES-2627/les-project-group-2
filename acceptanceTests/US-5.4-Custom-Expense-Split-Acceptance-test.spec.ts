@@ -41,7 +41,9 @@ test.describe('US-5.4: Custom Expense Split', () => {
     await expect(expense).toContainText('Organizer · €5.00')
     await expect(expense).toContainText('Ana · €10.50')
     await expect(expense).toContainText('Bruno · €14.50')
-    await expect(expense.getByTestId('expense-my-share')).toHaveText('Your share: €10.50')
+    await expect(expense.getByTestId('expense-my-share')).toHaveText(
+      'You paid €30.00 and your share is €10.50, so you are owed €19.50.'
+    )
   })
 
   test('Given I split by percentages, then the percentages are turned into amounts', async ({

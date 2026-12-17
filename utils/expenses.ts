@@ -359,3 +359,28 @@ export function getMemberExpenseHistory(expenses: Expense[], userId: string): Me
 
   return { items, totalPaidCents, totalShareCents }
 }
+
+/**
+ * @brief Says in one sentence who paid an expense and what that means for a member: what they are owed or
+ * what they owe, so the payer and the share never read as a contradiction.
+ * @param expense The expense.
+ * @param userId The member the sentence is about.
+ * @param payerName The display name of the payer, used when the member is not the payer.
+ * @return A sentence such as "You paid €50.00 and your share is €10.00, so you are owed €40.00."
+ */
+export function describeMemberPosition(expense: Expense, userId: string, payerName: string): string {
+  const total = formatCents(expense.amountCents)
+  const share = expense.participants.find((participant) => participant.userId === userId)?.shareCents
+  const paidByMe = expense.paidBy === userId
+
+  if (paidByMe) {
+    if (share === undefined) return `You paid ${total} for others, so you are owed ${total}.`
+    const owed = expense.amountCents - share
+    if (owed === 0) return `You paid ${total} and it is all yours, so nobody owes you.`
+    return `You paid ${total} and your share is ${formatCents(share)}, so you are owed ${formatCents(owed)}.`
+  }
+
+  if (share === undefined) return `${payerName} paid ${total}. You are not part of this expense.`
+  if (share === 0) return `${payerName} paid ${total} and your share is ${formatCents(0)}, so you owe nothing.`
+  return `${payerName} paid ${total} and your share is ${formatCents(share)}, so you owe ${payerName} ${formatCents(share)}.`
+}
