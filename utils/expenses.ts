@@ -12,6 +12,12 @@ export const MAX_EXPENSE_CENTS = 100_000_000
 /** Longest description of an expense. */
 export const MAX_DESCRIPTION_LENGTH = 200
 
+/** How an expense is split between its participants (US-5.4). */
+export type SplitMode = 'equal' | 'amounts' | 'percentages'
+
+/** A percentage is stored in hundredths of a percent, so 100% is 10,000. */
+export const FULL_PERCENTAGE = 10_000
+
 /**
  * @brief An expense of a trip with what each participant owes.
  */
@@ -44,6 +50,10 @@ export interface ExpenseInput {
   amount: string
   paidBy: string
   participants: string[]
+  /** How the expense is split. Defaults to an equal split. */
+  splitMode?: SplitMode
+  /** What each participant typed: an amount in euros or a percentage, depending on the split mode. */
+  shares?: Record<string, string>
 }
 
 /**
@@ -54,6 +64,8 @@ export interface ValidExpense {
   amountCents: number
   paidBy: string
   participants: string[]
+  /** The share of every participant in cents. Only present for custom splits (US-5.4). */
+  shares?: Record<string, number>
 }
 
 /**
@@ -106,6 +118,143 @@ export function splitEqually(
 }
 
 /**
+ * @brief Converts a percentage typed by a member (e.g. "33.33" or "50") to hundredths of a percent.
+ * @param input The text of the percentage field.
+ * @return The percentage in hundredths (3333), or null when it is not a number with at most two decimals.
+ */
+export function parsePercentageToBasisPoints(input: string): number | null {
+  const text = input.trim().replace(',', '.')
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null
+
+  const [whole, decimals = ''] = text.split('.')
+  return Number(whole) * 100 + Number(decimals.padEnd(2, '0'))
+}
+
+/**
+ * @brief Formats hundredths of a percent for display, e.g. 3333 becomes "33.33%" and 5000 becomes "50%".
+ * @param basisPoints The percentage in hundredths of a percent.
+ * @return The formatted percentage.
+ */
+export function formatPercentage(basisPoints: number): string {
+  return `${Number((basisPoints / 100).toFixed(2))}%`
+}
+
+/**
+ * @brief Turns percentages into amounts in cents. Cents lost to rounding go to the participants with the
+ * largest fractions, so the shares always add up to the amount.
+ * @param amountCents The amount of the expense.
+ * @param percentages The percentage of every participant, in hundredths of a percent. They must add up to 100%.
+ * @return The share of every participant in cents.
+ */
+export function percentagesToShares(
+  amountCents: number,
+  percentages: Record<string, number>
+): Record<string, number> {
+  const entries = Object.entries(percentages).sort(([a], [b]) => a.localeCompare(b))
+  const parts = entries.map(([userId, basisPoints]) => {
+    const exact = amountCents * basisPoints
+    return { userId, cents: Math.floor(exact / FULL_PERCENTAGE), fraction: exact % FULL_PERCENTAGE }
+  })
+
+  const missing = amountCents - parts.reduce((sum, part) => sum + part.cents, 0)
+  const byFraction = [...parts].sort((a, b) => b.fraction - a.fraction)
+  for (let i = 0; i < missing; i++) byFraction[i].cents += 1
+
+  return Object.fromEntries(parts.map((part) => [part.userId, part.cents]))
+}
+
+/**
+ * @brief Reads what each participant typed, one parsed value per participant.
+ * @param participants The participants of the expense.
+ * @param typed What each participant typed.
+ * @param parse Parser of a single value.
+ * @return The parsed values, or null when a participant has no valid value.
+ */
+function parseTypedShares(
+  participants: string[],
+  typed: Record<string, string>,
+  parse: (text: string) => number | null
+): Record<string, number> | null {
+  const parsed: Record<string, number> = {}
+  for (const userId of participants) {
+    const value = parse(typed[userId] ?? '')
+    if (value === null) return null
+    parsed[userId] = value
+  }
+  return parsed
+}
+
+const sumOf = (values: Record<string, number>) => Object.values(values).reduce((a, b) => a + b, 0)
+
+/**
+ * @brief Validates a split by custom amounts.
+ * @param amountCents The amount of the expense.
+ * @param participants The participants of the expense.
+ * @param typed What each participant typed, in euros.
+ * @return The shares in cents, or an error message.
+ */
+function validateAmountShares(
+  amountCents: number,
+  participants: string[],
+  typed: Record<string, string>
+): { shares: Record<string, number> } | { error: string } {
+  const shares = parseTypedShares(participants, typed, parseAmountToCents)
+  if (!shares) return { error: 'Enter an amount for every participant, with at most two decimals.' }
+
+  const total = sumOf(shares)
+  if (total !== amountCents) {
+    return {
+      error: `The amounts add up to ${formatCents(total)}, but the expense is ${formatCents(amountCents)}.`,
+    }
+  }
+  return { shares }
+}
+
+/**
+ * @brief Validates a split by percentages and converts it to amounts.
+ * @param amountCents The amount of the expense.
+ * @param participants The participants of the expense.
+ * @param typed What each participant typed, in percent.
+ * @return The shares in cents, or an error message.
+ */
+function validatePercentageShares(
+  amountCents: number,
+  participants: string[],
+  typed: Record<string, string>
+): { shares: Record<string, number> } | { error: string } {
+  const percentages = parseTypedShares(participants, typed, parsePercentageToBasisPoints)
+  if (!percentages) return { error: 'Enter a percentage for every participant, with at most two decimals.' }
+
+  const total = sumOf(percentages)
+  if (total !== FULL_PERCENTAGE) {
+    return {
+      error: `The percentages add up to ${formatPercentage(total)}, but they must add up to 100%.`,
+    }
+  }
+  return { shares: percentagesToShares(amountCents, percentages) }
+}
+
+/**
+ * @brief Validates how the expense is split.
+ * @param input The values typed by the member.
+ * @param amountCents The amount of the expense.
+ * @param participants The participants of the expense.
+ * @return The custom shares in cents (nothing for an equal split), or an error message.
+ */
+function validateSplit(
+  input: ExpenseInput,
+  amountCents: number,
+  participants: string[]
+): { shares?: Record<string, number> } | { error: string } {
+  if (!input.splitMode || input.splitMode === 'equal') return {}
+
+  const typed = input.shares ?? {}
+  return input.splitMode === 'amounts'
+    ? validateAmountShares(amountCents, participants, typed)
+    : validatePercentageShares(amountCents, participants, typed)
+}
+
+/**
  * @brief Validates the values of the expense form.
  * @param input The values typed by the member.
  * @return The cleaned expense, or an error message to show to the member.
@@ -130,7 +279,10 @@ export function validateExpense(input: ExpenseInput): { expense: ValidExpense } 
   const participants = [...new Set(input.participants)]
   if (participants.length === 0) return { error: 'Choose at least one participant.' }
 
-  return { expense: { description, amountCents, paidBy: input.paidBy, participants } }
+  const split = validateSplit(input, amountCents, participants)
+  if ('error' in split) return { error: split.error }
+
+  return { expense: { description, amountCents, paidBy: input.paidBy, participants, ...split } }
 }
 
 /**
@@ -163,4 +315,47 @@ export function mapExpenseRows(rows: ExpenseRow[]): Expense[] {
  */
 export function canManageExpense(expense: Expense, userId: string, isOrganizer: boolean): boolean {
   return isOrganizer || expense.paidBy === userId
+}
+
+export interface MemberExpenseHistoryItem {
+  expense: Expense
+  myShareCents: number
+  paidByMe: boolean
+}
+
+export interface MemberExpenseHistory {
+  items: MemberExpenseHistoryItem[]
+  totalPaidCents: number
+  totalShareCents: number
+}
+
+/**
+ * @brief Filters expenses to those paid by or shared with a member, and computes total paid and total shares.
+ * @param expenses All trip expenses.
+ * @param userId The member's user ID.
+ * @return History items with per-expense share plus total paid and total share in cents.
+ */
+export function getMemberExpenseHistory(expenses: Expense[], userId: string): MemberExpenseHistory {
+  const items: MemberExpenseHistoryItem[] = []
+  let totalPaidCents = 0
+  let totalShareCents = 0
+
+  for (const expense of expenses) {
+    const paidByMe = expense.paidBy === userId
+    const participant = expense.participants.find((p) => p.userId === userId)
+
+    if (!paidByMe && !participant) continue
+
+    const myShareCents = participant?.shareCents ?? 0
+    if (paidByMe) totalPaidCents += expense.amountCents
+    totalShareCents += myShareCents
+
+    items.push({
+      expense,
+      myShareCents,
+      paidByMe,
+    })
+  }
+
+  return { items, totalPaidCents, totalShareCents }
 }

@@ -8,8 +8,12 @@ import {
   MAX_EXPENSE_CENTS,
   canManageExpense,
   formatCents,
+  getMemberExpenseHistory,
   mapExpenseRows,
+  formatPercentage,
   parseAmountToCents,
+  parsePercentageToBasisPoints,
+  percentagesToShares,
   splitEqually,
   validateExpense,
   type Expense,
@@ -221,5 +225,194 @@ describe('canManageExpense', () => {
 
   it('does not let another member manage it', () => {
     expect(canManageExpense(expense, 'bruno', false)).toBe(false)
+  })
+})
+
+describe('parsePercentageToBasisPoints', () => {
+  it('converts percentages to hundredths of a percent', () => {
+    expect(parsePercentageToBasisPoints('50')).toBe(5000)
+    expect(parsePercentageToBasisPoints('33,33')).toBe(3333)
+    expect(parsePercentageToBasisPoints(' 12.5 ')).toBe(1250)
+    expect(parsePercentageToBasisPoints('0')).toBe(0)
+  })
+
+  it('rejects text, negatives and more than two decimals', () => {
+    expect(parsePercentageToBasisPoints('')).toBeNull()
+    expect(parsePercentageToBasisPoints('half')).toBeNull()
+    expect(parsePercentageToBasisPoints('-10')).toBeNull()
+    expect(parsePercentageToBasisPoints('33.333')).toBeNull()
+  })
+})
+
+describe('formatPercentage', () => {
+  it('drops needless decimals', () => {
+    expect(formatPercentage(10000)).toBe('100%')
+    expect(formatPercentage(3333)).toBe('33.33%')
+    expect(formatPercentage(1250)).toBe('12.5%')
+    expect(formatPercentage(0)).toBe('0%')
+  })
+})
+
+describe('percentagesToShares', () => {
+  it('converts exact percentages', () => {
+    expect(percentagesToShares(1000, { ana: 7000, bruno: 3000 })).toEqual({ ana: 700, bruno: 300 })
+  })
+
+  it('shares out the cents lost to rounding so the shares add up to the amount', () => {
+    const shares = percentagesToShares(100, { ana: 3333, bruno: 3333, carla: 3334 })
+
+    expect(Object.values(shares).reduce((a, b) => a + b, 0)).toBe(100)
+    expect(shares).toEqual({ ana: 33, bruno: 33, carla: 34 })
+  })
+
+  it('gives the extra cent to the largest fraction, and to the first id on a tie', () => {
+    expect(percentagesToShares(1, { bruno: 5000, ana: 5000 })).toEqual({ ana: 1, bruno: 0 })
+    expect(percentagesToShares(10, { ana: 3333, bruno: 3333, carla: 3334 })).toEqual({
+      ana: 3,
+      bruno: 3,
+      carla: 4,
+    })
+  })
+})
+
+describe('validateExpense with a custom split (US-5.4)', () => {
+  const base = { description: 'Dinner', amount: '10', paidBy: 'ana', participants: ['ana', 'bruno'] }
+
+  it('treats a missing or equal split mode as an equal split', () => {
+    expect('shares' in (validateExpense(base) as { expense: object }).expense).toBe(false)
+    expect(validateExpense({ ...base, splitMode: 'equal', shares: { ana: '9' } })).toEqual({
+      expense: { description: 'Dinner', amountCents: 1000, paidBy: 'ana', participants: ['ana', 'bruno'] },
+    })
+  })
+
+  it('accepts custom amounts that add up to the total', () => {
+    expect(validateExpense({ ...base, splitMode: 'amounts', shares: { ana: '7', bruno: '3,00' } })).toEqual({
+      expense: {
+        description: 'Dinner',
+        amountCents: 1000,
+        paidBy: 'ana',
+        participants: ['ana', 'bruno'],
+        shares: { ana: 700, bruno: 300 },
+      },
+    })
+  })
+
+  it('rejects custom amounts that do not add up to the total', () => {
+    expect(validateExpense({ ...base, splitMode: 'amounts', shares: { ana: '7', bruno: '2' } })).toEqual({
+      error: 'The amounts add up to €9.00, but the expense is €10.00.',
+    })
+    expect(validateExpense({ ...base, splitMode: 'amounts', shares: { ana: '8', bruno: '3' } })).toEqual({
+      error: 'The amounts add up to €11.00, but the expense is €10.00.',
+    })
+  })
+
+  it('asks for an amount for every participant', () => {
+    const expected = { error: 'Enter an amount for every participant, with at most two decimals.' }
+
+    expect(validateExpense({ ...base, splitMode: 'amounts', shares: { ana: '10' } })).toEqual(expected)
+    expect(validateExpense({ ...base, splitMode: 'amounts' })).toEqual(expected)
+    expect(validateExpense({ ...base, splitMode: 'amounts', shares: { ana: '5', bruno: 'x' } })).toEqual(expected)
+    expect(validateExpense({ ...base, splitMode: 'amounts', shares: { ana: '5', bruno: '2.555' } })).toEqual(
+      expected
+    )
+  })
+
+  it('accepts percentages that add up to 100% and converts them to cents', () => {
+    expect(
+      validateExpense({ ...base, amount: '10.01', splitMode: 'percentages', shares: { ana: '50', bruno: '50' } })
+    ).toEqual({
+      expense: {
+        description: 'Dinner',
+        amountCents: 1001,
+        paidBy: 'ana',
+        participants: ['ana', 'bruno'],
+        shares: { ana: 501, bruno: 500 },
+      },
+    })
+  })
+
+  it('rejects percentages that do not add up to 100%', () => {
+    expect(validateExpense({ ...base, splitMode: 'percentages', shares: { ana: '50', bruno: '40' } })).toEqual({
+      error: 'The percentages add up to 90%, but they must add up to 100%.',
+    })
+    expect(
+      validateExpense({ ...base, splitMode: 'percentages', shares: { ana: '60.5', bruno: '50' } })
+    ).toEqual({ error: 'The percentages add up to 110.5%, but they must add up to 100%.' })
+  })
+
+  it('asks for a percentage for every participant', () => {
+    expect(validateExpense({ ...base, splitMode: 'percentages', shares: { ana: '100' } })).toEqual({
+      error: 'Enter a percentage for every participant, with at most two decimals.',
+    })
+  })
+
+  it('still validates the rest of the expense first', () => {
+    expect(validateExpense({ ...base, amount: '0', splitMode: 'amounts', shares: {} })).toEqual({
+      error: 'Enter an amount greater than zero, with at most two decimals.',
+    })
+  })
+})
+
+describe('getMemberExpenseHistory', () => {
+  const expenses: Expense[] = [
+    {
+      id: 'e1',
+      description: 'Dinner',
+      amountCents: 3000,
+      paidBy: 'ana',
+      createdAt: '2026-11-20T19:00:00Z',
+      participants: [
+        { userId: 'ana', shareCents: 1500 },
+        { userId: 'bruno', shareCents: 1500 },
+      ],
+    },
+    {
+      id: 'e2',
+      description: 'Museum',
+      amountCents: 2000,
+      paidBy: 'bruno',
+      createdAt: '2026-11-21T10:00:00Z',
+      participants: [
+        { userId: 'ana', shareCents: 1000 },
+        { userId: 'bruno', shareCents: 1000 },
+      ],
+    },
+    {
+      id: 'e3',
+      description: 'Gift for Carla',
+      amountCents: 1200,
+      paidBy: 'ana',
+      createdAt: '2026-11-22T12:00:00Z',
+      participants: [{ userId: 'carla', shareCents: 1200 }],
+    },
+    {
+      id: 'e4',
+      description: 'Taxi',
+      amountCents: 1800,
+      paidBy: 'bruno',
+      createdAt: '2026-11-23T08:00:00Z',
+      participants: [
+        { userId: 'bruno', shareCents: 900 },
+        { userId: 'carla', shareCents: 900 },
+      ],
+    },
+  ]
+
+  it('includes expenses paid by or shared with the member and computes totals', () => {
+    const history = getMemberExpenseHistory(expenses, 'ana')
+
+    expect(history.items.map((item) => item.expense.id)).toEqual(['e1', 'e2', 'e3'])
+    expect(history.items.map((item) => item.myShareCents)).toEqual([1500, 1000, 0])
+    expect(history.items.map((item) => item.paidByMe)).toEqual([true, false, true])
+    expect(history.totalPaidCents).toBe(4200)
+    expect(history.totalShareCents).toBe(2500)
+  })
+
+  it('returns empty history and zero totals when member has no expenses', () => {
+    const history = getMemberExpenseHistory(expenses, 'david')
+
+    expect(history.items).toEqual([])
+    expect(history.totalPaidCents).toBe(0)
+    expect(history.totalShareCents).toBe(0)
   })
 })
