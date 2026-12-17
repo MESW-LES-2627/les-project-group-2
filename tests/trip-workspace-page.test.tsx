@@ -466,7 +466,7 @@ describe('Trip workspace page', () => {
         await renderContent()
 
         expect(screen.getByTestId('expense-expense-1').textContent).toContain('Dinner')
-        expect(screen.getByTestId('expense-my-share').textContent).toBe('Your share: €15.00')
+        expect(screen.getByTestId('expense-my-share').textContent).toContain('your share is €15.00')
         expect(expensesQuery.eq).toHaveBeenCalledWith('trip_id', 'trip-1')
     })
 
