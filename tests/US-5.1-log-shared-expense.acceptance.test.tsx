@@ -134,14 +134,14 @@ describe('US-5.1 Acceptance Tests: Log a Shared Expense', () => {
   it('AC1: an expense with description, amount, payer and participants is saved and listed', async () => {
     renderAs('ana')
 
-    fireEvent.change(screen.getByLabelText('Paid by'), { target: { value: 'bruno' } })
+    fireEvent.change(screen.getByLabelText('Who paid?'), { target: { value: 'bruno' } })
     fireEvent.click(screen.getByRole('checkbox', { name: 'Organizer' }))
     logExpense('Dinner at the beach', '30')
 
     const item = await screen.findByTestId('expense-expense-1')
     expect(item.textContent).toContain('Dinner at the beach')
     expect(item.textContent).toContain('€30.00')
-    expect(item.textContent).toContain('Paid by Bruno')
+    expect(item.textContent).toContain('Bruno paid €30.00')
     expect(store.rows).toHaveLength(1)
     expect(store.rows[0].paid_by).toBe('bruno')
     expect((store.rows[0].trip_expense_participants ?? []).map((p) => p.user_id).sort()).toEqual(['ana', 'bruno'])
@@ -195,12 +195,14 @@ describe('US-5.1 Acceptance Tests: Log a Shared Expense', () => {
     expect(item.textContent).toContain('Organizer · €10.00')
     expect(item.textContent).toContain('Ana · €10.00')
     expect(item.textContent).toContain('Bruno · €10.00')
-    expect(within(item).getByTestId('expense-my-share').textContent).toBe('Your share: €10.00')
+    expect(within(item).getByTestId('expense-my-share').textContent).toBe(
+      'You paid €30.00 and your share is €10.00, so you are owed €20.00.'
+    )
 
     cleanup()
     renderAs('bruno')
     expect(within(screen.getByTestId('expense-expense-1')).getByTestId('expense-my-share').textContent).toBe(
-      'Your share: €10.00'
+      'Ana paid €30.00 and your share is €10.00, so you owe Ana €10.00.'
     )
   })
 
@@ -227,7 +229,7 @@ describe('US-5.1 Acceptance Tests: Log a Shared Expense', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save expense' }))
 
     await waitFor(() =>
-      expect(screen.getByTestId('expense-my-share').textContent).toBe('Your share: €20.00')
+      expect(screen.getByTestId('expense-my-share').textContent).toBe('You paid €40.00 and your share is €20.00, so you are owed €20.00.')
     )
     expect(screen.getByTestId('expense-expense-1').textContent).toContain('€40.00')
     expect(store.rows[0].trip_expense_participants ?? []).toHaveLength(2)
