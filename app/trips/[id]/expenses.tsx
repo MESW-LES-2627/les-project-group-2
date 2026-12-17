@@ -12,6 +12,7 @@ import { deleteExpense, saveExpense } from '@/app/trips/actions/expenses'
 import {
   MAX_DESCRIPTION_LENGTH,
   canManageExpense,
+  describeMemberPosition,
   formatCents,
   parseAmountToCents,
   parsePercentageToBasisPoints,
@@ -261,7 +262,7 @@ function ExpenseForm({
 
       <div>
         <label htmlFor="expense-payer" className="mb-2 block text-sm font-medium text-gray-700">
-          Paid by
+          Who paid?
         </label>
         <select
           id="expense-payer"
@@ -278,7 +279,7 @@ function ExpenseForm({
       </div>
 
       <fieldset className="sm:col-span-2">
-        <legend className="mb-2 block text-sm font-medium text-gray-700">Shared by</legend>
+        <legend className="mb-2 block text-sm font-medium text-gray-700">Who is it for?</legend>
         <div className="flex flex-wrap gap-2">
           {members.map((member) => (
             <label
@@ -346,7 +347,6 @@ function ExpenseItem({
   onEdit,
   onDelete,
 }: ExpenseItemProps) {
-  const myShare = expense.participants.find((participant) => participant.userId === currentUserId)
   const payerName = names.get(expense.paidBy) ?? 'A former member'
   const date = formatDate(expense.createdAt)
 
@@ -355,10 +355,7 @@ function ExpenseItem({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <p className="font-semibold text-gray-900">{expense.description}</p>
-          <p className="mt-1 text-sm text-gray-500">
-            Paid by {expense.paidBy === currentUserId ? 'you' : payerName}
-            {date ? ` · ${date}` : ''}
-          </p>
+          {date && <p className="mt-1 text-sm text-gray-500">{date}</p>}
         </div>
         <p data-testid="expense-amount" className="text-lg font-bold text-gray-900">
           {formatCents(expense.amountCents)}
@@ -366,7 +363,7 @@ function ExpenseItem({
       </div>
 
       <p data-testid="expense-my-share" className="mt-2 text-sm font-medium text-blue-800">
-        {myShare ? `Your share: ${formatCents(myShare.shareCents)}` : 'You are not part of this expense'}
+        {describeMemberPosition(expense, currentUserId, payerName)}
       </p>
 
       <ul className="mt-2 flex flex-wrap gap-2">
@@ -461,7 +458,7 @@ export function Expenses({ tripId, members, expenses, currentUserId, isOrganizer
     <section data-testid="expenses-section" className="mt-8 rounded-3xl bg-white p-7 shadow-sm sm:p-8">
       <h2 className="text-xl font-bold text-gray-900">Expenses</h2>
       <p className="mt-1 text-sm text-gray-500">
-        Log what you paid and who shares it. Split it equally, by custom amounts or by percentages.
+        Choose who paid and who the expense is for, then split it equally, by custom amounts or by percentages.
       </p>
 
       <ExpenseForm
@@ -546,7 +543,7 @@ export function Expenses({ tripId, members, expenses, currentUserId, isOrganizer
                       <div className="min-w-0">
                         <p className="font-medium text-gray-900">{expense.description}</p>
                         <p className="text-xs text-gray-500">
-                          {date || 'No date'} · {paidByMe ? 'Paid by you' : `Paid by ${names.get(expense.paidBy) ?? 'A former member'}`}
+                          {date || 'No date'} · {paidByMe ? 'You paid' : `${names.get(expense.paidBy) ?? 'A former member'} paid`}
                         </p>
                       </div>
                       <div className="flex items-baseline gap-4 sm:text-right">

@@ -61,7 +61,7 @@ function renderExpenses(props: Partial<React.ComponentProps<typeof Expenses>> = 
 
 const description = () => screen.getByLabelText('What was it for?') as HTMLInputElement
 const amount = () => screen.getByLabelText('Amount (€)') as HTMLInputElement
-const payer = () => screen.getByLabelText('Paid by') as HTMLSelectElement
+const payer = () => screen.getByLabelText('Who paid?') as HTMLSelectElement
 const checkbox = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement
 
 describe('Expenses', () => {
@@ -146,7 +146,7 @@ describe('Expenses', () => {
     const item = screen.getByTestId('expense-e1')
     expect(item.textContent).toContain('Dinner at the beach')
     expect(item.textContent).toContain('€30.00')
-    expect(item.textContent).toContain('Paid by Bruno')
+    expect(item.textContent).toContain('Bruno paid €30.00')
     expect(item.textContent).toContain('20 Nov 2026')
     expect(item.textContent).toContain('Ana · €10.00')
     expect(item.textContent).toContain('Carla · €10.00')
@@ -156,10 +156,10 @@ describe('Expenses', () => {
     renderExpenses()
 
     expect(within(screen.getByTestId('expense-e1')).getByTestId('expense-my-share').textContent).toBe(
-      'Your share: €10.00'
+      'Bruno paid €30.00 and your share is €10.00, so you owe Bruno €10.00.'
     )
     expect(within(screen.getByTestId('expense-e2')).getByTestId('expense-my-share').textContent).toBe(
-      'Your share: €5.01'
+      'You paid €10.01 and your share is €5.01, so you are owed €5.00.'
     )
   })
 
@@ -171,15 +171,14 @@ describe('Expenses', () => {
 
     const item = screen.getByTestId('expense-e2')
     expect(within(item).getByTestId('expense-my-share').textContent).toBe(
-      'You are not part of this expense'
+      'A former member paid €10.01. You are not part of this expense.'
     )
-    expect(item.textContent).toContain('Paid by A former member')
   })
 
   it('says "you" when the current user paid', () => {
     renderExpenses()
 
-    expect(screen.getByTestId('expense-e2').textContent).toContain('Paid by you')
+    expect(screen.getByTestId('expense-e2').textContent).toContain('You paid €10.01')
   })
 
   it('invites the group to add the first expense', () => {
