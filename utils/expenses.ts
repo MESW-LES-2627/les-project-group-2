@@ -121,8 +121,6 @@ export function splitEqually(
   }))
 }
 
-function validateDescription(raw: string): { value: string } | { error: string } {
-  const description = raw.trim()
 /**
  * @brief Converts a percentage typed by a member (e.g. "33.33" or "50") to hundredths of a percent.
  * @param input The text of the percentage field.
