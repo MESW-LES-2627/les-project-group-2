@@ -389,6 +389,14 @@ function ExpenseItem({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <p className="font-semibold text-gray-900">{expense.description}</p>
+          {eventName && (
+            <span
+              data-testid={`expense-event-badge-${expense.id}`}
+              className="mt-1 inline-flex items-center rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700"
+            >
+              {eventName}
+            </span>
+          )}
           {date && <p className="mt-1 text-sm text-gray-500">{date}</p>}
         </div>
         <p data-testid="expense-amount" className="text-lg font-bold text-gray-900">

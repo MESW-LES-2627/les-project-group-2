@@ -283,7 +283,7 @@ describe('validateExpense with a custom split (US-5.4)', () => {
   it('treats a missing or equal split mode as an equal split', () => {
     expect('shares' in (validateExpense(base) as { expense: object }).expense).toBe(false)
     expect(validateExpense({ ...base, splitMode: 'equal', shares: { ana: '9' } })).toEqual({
-      expense: { description: 'Dinner', amountCents: 1000, paidBy: 'ana', participants: ['ana', 'bruno'] },
+      expense: { description: 'Dinner', amountCents: 1000, paidBy: 'ana', participants: ['ana', 'bruno'], pinId: null },
     })
   })
 
@@ -294,6 +294,7 @@ describe('validateExpense with a custom split (US-5.4)', () => {
         amountCents: 1000,
         paidBy: 'ana',
         participants: ['ana', 'bruno'],
+        pinId: null,
         shares: { ana: 700, bruno: 300 },
       },
     })
@@ -328,6 +329,7 @@ describe('validateExpense with a custom split (US-5.4)', () => {
         amountCents: 1001,
         paidBy: 'ana',
         participants: ['ana', 'bruno'],
+        pinId: null,
         shares: { ana: 501, bruno: 500 },
       },
     })
