@@ -71,6 +71,15 @@ export interface PlanitTestSession {
     pin_id?: string | null
     trip_expense_participants: Array<{ user_id: string; share_cents: number }>
   }>
+  settlementPayments?: Array<{
+    id: string
+    trip_id: string
+    from_user: string
+    to_user: string
+    amount_cents: number
+    status: 'pending' | 'confirmed'
+    created_at?: string | null
+  }>
   memberPreferences?: (MemberPreference & { trip_id: string })[]
   pinVotes?: Array<{
     id: string
@@ -447,6 +456,7 @@ function getTableData(table: string, session: PlanitTestSession, userId?: string
     pin_votes: session.pinVotes,
     pin_comments: session.pinComments,
     trip_expenses: session.expenses,
+    settlement_payments: session.settlementPayments,
   }
   return map[table] ?? []
 }
@@ -505,10 +515,13 @@ function canManageSessionExpense(
 }
 
 function buildExpenseValues(args: Record<string, unknown> | undefined) {
-  const participants = splitEqually(
-    args?.p_amount_cents as number,
-    (args?.p_participants as string[] | undefined) ?? []
-  ).map((share) => ({ user_id: share.userId, share_cents: share.shareCents }))
+  const customShares = args?.p_shares as Record<string, number> | undefined
+  const participants = customShares
+    ? Object.entries(customShares).map(([userId, cents]) => ({ user_id: userId, share_cents: cents }))
+    : splitEqually(
+        args?.p_amount_cents as number,
+        (args?.p_participants as string[] | undefined) ?? []
+      ).map((share) => ({ user_id: share.userId, share_cents: share.shareCents }))
 
   return {
     description: args?.p_description as string,
@@ -563,6 +576,54 @@ function handleRpcDeleteExpense(
   }
 
   session.expenses = (session.expenses ?? []).filter((e) => e.id !== existing.id)
+  syncCookie()
+  return { data: null, error: null }
+}
+
+function handleRpcMarkSettlementPaid(
+  session: PlanitTestSession,
+  args: Record<string, unknown> | undefined,
+  userId: string | undefined,
+  syncCookie: () => void
+) {
+  const payments = (session.settlementPayments = session.settlementPayments ?? [])
+  const toUser = args?.p_to_user as string
+  const tripId = args?.p_trip_id as string
+
+  if (!toUser || toUser === userId) return expenseError('Choose another member to pay.')
+  if (payments.some((p) => p.from_user === userId && p.to_user === toUser && p.status === 'pending')) {
+    return expenseError('This payment is already waiting for confirmation.')
+  }
+
+  payments.push({
+    id: `payment-${payments.length + 1}-${Date.now()}`,
+    trip_id: tripId,
+    from_user: userId as string,
+    to_user: toUser,
+    amount_cents: args?.p_amount_cents as number,
+    status: 'pending',
+    created_at: new Date().toISOString(),
+  })
+  syncCookie()
+  return { data: null, error: null }
+}
+
+function handleRpcRespondToSettlementPayment(
+  session: PlanitTestSession,
+  args: Record<string, unknown> | undefined,
+  userId: string | undefined,
+  syncCookie: () => void
+) {
+  const payment = (session.settlementPayments ?? []).find((p) => p.id === args?.p_payment_id)
+  if (!payment) return expenseError('The payment does not exist.')
+  if (payment.to_user !== userId) return expenseError('Only the receiver can confirm or reject this payment.')
+  if (payment.status !== 'pending') return expenseError('This payment is not waiting for confirmation.')
+
+  if (args?.p_confirm) {
+    payment.status = 'confirmed'
+  } else {
+    session.settlementPayments = (session.settlementPayments ?? []).filter((p) => p.id !== payment.id)
+  }
   syncCookie()
   return { data: null, error: null }
 }
@@ -629,6 +690,20 @@ export function buildTestSupabaseClient(session: PlanitTestSession, cookieStore?
     }
   }
 
+  const rpcHandlers = new Map<string, (args?: Record<string, unknown>) => unknown>([
+    ['get_trip_members', () => ({ data: session.members ?? [], error: null })],
+    ['lock_trip_dates', (args) => handleRpcLockTripDates(session, args, syncCookie)],
+    ['unlock_trip_dates', () => handleRpcUnlockTripDates(session, syncCookie)],
+    ['save_trip_expense', (args) => handleRpcSaveExpense(session, args, user?.id, syncCookie)],
+    ['delete_trip_expense', (args) => handleRpcDeleteExpense(session, args, user?.id, syncCookie)],
+    ['mark_settlement_paid', (args) => handleRpcMarkSettlementPaid(session, args, user?.id, syncCookie)],
+    [
+      'respond_to_settlement_payment',
+      (args) => handleRpcRespondToSettlementPayment(session, args, user?.id, syncCookie),
+    ],
+    ['promote_to_organizer', (args) => handleRpcPromoteToOrganizer(session, args, syncCookie)],
+  ])
+
   const client = {
     auth: {
       async getUser() {
@@ -685,6 +760,10 @@ export function buildTestSupabaseClient(session: PlanitTestSession, cookieStore?
         limit: () => query,
         in: () => query,
         neq: () => query,
+        is: (col: string, val: unknown) => {
+          ;(query._filters as Record<string, unknown>)[col] = val
+          return query
+        },
         range: () => query,
         single: async () => {
           const filters = query._filters as Record<string, unknown>
@@ -814,27 +893,8 @@ export function buildTestSupabaseClient(session: PlanitTestSession, cookieStore?
         }
       },
     },
-    rpc: async (fn: string, args?: Record<string, unknown>) => {
-      if (fn === 'get_trip_members') {
-        return { data: session.members ?? [], error: null }
-      }
-      if (fn === 'lock_trip_dates') {
-        return handleRpcLockTripDates(session, args, syncCookie)
-      }
-      if (fn === 'unlock_trip_dates') {
-        return handleRpcUnlockTripDates(session, syncCookie)
-      }
-      if (fn === 'save_trip_expense') {
-        return handleRpcSaveExpense(session, args, user?.id, syncCookie)
-      }
-      if (fn === 'delete_trip_expense') {
-        return handleRpcDeleteExpense(session, args, user?.id, syncCookie)
-      }
-      if (fn === 'promote_to_organizer') {
-        return handleRpcPromoteToOrganizer(session, args, syncCookie)
-      }
-      return { data: null, error: null }
-    },
+    rpc: async (fn: string, args?: Record<string, unknown>) =>
+      rpcHandlers.get(fn)?.(args) ?? { data: null, error: null },
   }
 
   return client as unknown as SupabaseClient

@@ -121,6 +121,23 @@ describe('buildTestSupabaseClient', () => {
     expect(afterDelete.data).toBeNull()
   })
 
+  it('supports notification unread-count and paginated queries', async () => {
+    const client = createClient(makeSession(), vi.fn())
+
+    const notifications = await client
+      .from('trip_notifications')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .range(0, 30)
+    const unread = await client
+      .from('trip_notifications')
+      .select('id', { count: 'exact', head: true })
+      .is('read_at', null)
+
+    expect(notifications.data).toEqual([])
+    expect(unread.data).toEqual([])
+  })
+
   it('supports pin_votes insert, update, maybeSingle, select, and delete', async () => {
     const syncCookie = vi.fn()
     const client = createClient(makeSession(), syncCookie)
@@ -225,5 +242,63 @@ describe('buildTestSupabaseClient', () => {
     expect(session.expenses![0].description).toBe('Dinner Updated')
     await client.rpc('delete_trip_expense', { p_expense_id: expId })
     expect(session.expenses).toHaveLength(0)
+  })
+
+  it('supports RPC handlers for marking, confirming and rejecting settlement payments', async () => {
+    const syncCookie = vi.fn()
+    const session = makeSession({ user: { id: 'u-2', email: 'mem@planit.app' } })
+    const client = createClient(session, syncCookie)
+    const mark = (to: string) =>
+      client.rpc('mark_settlement_paid', { p_trip_id: 't-1', p_to_user: to, p_amount_cents: 1000 })
+
+    expect(await mark('u-2')).toMatchObject({ error: { message: 'Choose another member to pay.' } })
+    expect(await mark('u-1')).toEqual({ data: null, error: null })
+    expect(session.settlementPayments).toMatchObject([{ from_user: 'u-2', to_user: 'u-1', status: 'pending' }])
+    expect(await mark('u-1')).toMatchObject({
+      error: { message: 'This payment is already waiting for confirmation.' },
+    })
+
+    const paymentId = session.settlementPayments![0].id
+    const respond = (confirm: boolean) =>
+      client.rpc('respond_to_settlement_payment', { p_payment_id: paymentId, p_confirm: confirm })
+    expect(await respond(true)).toMatchObject({
+      error: { message: 'Only the receiver can confirm or reject this payment.' },
+    })
+
+    session.user = { id: 'u-1', email: 'org@planit.app' }
+    const receiver = createClient(session, syncCookie)
+    const answer = (confirm: boolean, id = paymentId) =>
+      receiver.rpc('respond_to_settlement_payment', { p_payment_id: id, p_confirm: confirm })
+    expect(await answer(true, 'missing')).toMatchObject({ error: { message: 'The payment does not exist.' } })
+    expect(await answer(true)).toEqual({ data: null, error: null })
+    expect(session.settlementPayments![0].status).toBe('confirmed')
+    expect(await answer(false)).toMatchObject({
+      error: { message: 'This payment is not waiting for confirmation.' },
+    })
+
+    await client.rpc('mark_settlement_paid', { p_trip_id: 't-1', p_to_user: 'u-1', p_amount_cents: 500 })
+    const second = session.settlementPayments![1].id
+    expect(await answer(false, second)).toEqual({ data: null, error: null })
+    expect(session.settlementPayments).toHaveLength(1)
+    expect((await client.from('settlement_payments').select('*')).data).toHaveLength(1)
+  })
+
+  it('stores the custom shares of an expense when they are given', async () => {
+    const session = makeSession()
+    const client = createClient(session, vi.fn())
+
+    await client.rpc('save_trip_expense', {
+      p_trip_id: 't-1',
+      p_description: 'Dinner',
+      p_amount_cents: 1000,
+      p_paid_by: 'u-1',
+      p_participants: ['u-1', 'u-2'],
+      p_shares: { 'u-1': 700, 'u-2': 300 },
+    })
+
+    expect(session.expenses?.[0].trip_expense_participants).toEqual([
+      { user_id: 'u-1', share_cents: 700 },
+      { user_id: 'u-2', share_cents: 300 },
+    ])
   })
 })

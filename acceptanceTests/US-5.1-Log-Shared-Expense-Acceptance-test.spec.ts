@@ -43,7 +43,7 @@ test.describe('US-5.1: Log a Shared Expense', () => {
     for (const name of ['Organizer', 'Ana', 'Bruno']) {
       await expect(page.getByRole('checkbox', { name })).toBeChecked()
     }
-    await expect(page.getByLabel('Paid by')).toHaveValue('ana-1')
+    await expect(page.getByLabel('Who paid?')).toHaveValue('ana-1')
 
     await page.getByLabel('What was it for?').fill('Dinner at the beach')
     await page.getByLabel('Amount (€)').fill('30')
@@ -52,11 +52,13 @@ test.describe('US-5.1: Log a Shared Expense', () => {
     const expense = page.locator('[data-testid^="expense-expense-"]')
     await expect(expense).toContainText('Dinner at the beach')
     await expect(expense).toContainText('€30.00')
-    await expect(expense).toContainText('Paid by you')
+    await expect(expense).toContainText('You paid €30.00')
     await expect(expense).toContainText('Organizer · €10.00')
     await expect(expense).toContainText('Ana · €10.00')
     await expect(expense).toContainText('Bruno · €10.00')
-    await expect(expense.getByTestId('expense-my-share')).toHaveText('Your share: €10.00')
+    await expect(expense.getByTestId('expense-my-share')).toHaveText(
+      'You paid €30.00 and your share is €10.00, so you are owed €20.00.'
+    )
   })
 
   test('Given an amount that is not greater than zero, then the expense is not saved', async ({
@@ -109,7 +111,9 @@ test.describe('US-5.1: Log a Shared Expense', () => {
 
     const expense = page.getByTestId('expense-expense-dinner')
     await expect(expense).toContainText('€60.00')
-    await expect(expense.getByTestId('expense-my-share')).toHaveText('Your share: €20.00')
+    await expect(expense.getByTestId('expense-my-share')).toHaveText(
+      'You paid €60.00 and your share is €20.00, so you are owed €40.00.'
+    )
 
     await page.getByTestId('delete-expense-expense-dinner').click()
 
@@ -136,8 +140,10 @@ test.describe('US-5.1: Log a Shared Expense', () => {
     await page.goto('/trips/trip-501')
 
     const expense = page.getByTestId('expense-expense-dinner')
-    await expect(expense).toContainText('Paid by Ana')
-    await expect(expense.getByTestId('expense-my-share')).toHaveText('Your share: €10.00')
+    await expect(expense).toContainText('Ana paid €30.00')
+    await expect(expense.getByTestId('expense-my-share')).toHaveText(
+      'Ana paid €30.00 and your share is €10.00, so you owe Ana €10.00.'
+    )
     await expect(page.getByTestId('edit-expense-expense-dinner')).toHaveCount(0)
     await expect(page.getByTestId('delete-expense-expense-dinner')).toHaveCount(0)
   })

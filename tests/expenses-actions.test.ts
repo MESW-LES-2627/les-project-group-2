@@ -79,6 +79,29 @@ describe('expense server actions', () => {
       expect(cache.revalidatePath).toHaveBeenCalledWith('/trips/trip-1')
     })
 
+    it('sends the custom shares in cents when the expense is not split equally', async () => {
+      const result = await saveExpense(
+        'trip-1',
+        { ...input, splitMode: 'amounts', shares: { ana: '20', bruno: '10' } }
+      )
+
+      expect(rpc).toHaveBeenCalledWith(
+        'save_trip_expense',
+        expect.objectContaining({ p_shares: { ana: 2000, bruno: 1000 }, p_participants: ['ana', 'bruno'] })
+      )
+      expect(result).toEqual({ success: true })
+    })
+
+    it('does not call the database when the custom shares do not add up', async () => {
+      const result = await saveExpense(
+        'trip-1',
+        { ...input, splitMode: 'percentages', shares: { ana: '60', bruno: '30' } }
+      )
+
+      expect(result).toEqual({ error: 'The percentages add up to 90%, but they must add up to 100%.' })
+      expect(rpc).not.toHaveBeenCalled()
+    })
+
     it('edits an existing expense', async () => {
       await saveExpense('trip-1', input, 'expense-9')
 

@@ -61,7 +61,7 @@ function renderExpenses(props: Partial<React.ComponentProps<typeof Expenses>> = 
 
 const description = () => screen.getByLabelText('What was it for?') as HTMLInputElement
 const amount = () => screen.getByLabelText('Amount (€)') as HTMLInputElement
-const payer = () => screen.getByLabelText('Paid by') as HTMLSelectElement
+const payer = () => screen.getByLabelText('Who paid?') as HTMLSelectElement
 const checkbox = (name: string) => screen.getByRole('checkbox', { name }) as HTMLInputElement
 
 describe('Expenses', () => {
@@ -103,6 +103,8 @@ describe('Expenses', () => {
           amount: '45,90',
           paidBy: 'carla',
           participants: ['ana', 'carla'],
+          splitMode: 'equal',
+          shares: {},
         },
         undefined
       )
@@ -144,7 +146,7 @@ describe('Expenses', () => {
     const item = screen.getByTestId('expense-e1')
     expect(item.textContent).toContain('Dinner at the beach')
     expect(item.textContent).toContain('€30.00')
-    expect(item.textContent).toContain('Paid by Bruno')
+    expect(item.textContent).toContain('Bruno paid €30.00')
     expect(item.textContent).toContain('20 Nov 2026')
     expect(item.textContent).toContain('Ana · €10.00')
     expect(item.textContent).toContain('Carla · €10.00')
@@ -154,10 +156,10 @@ describe('Expenses', () => {
     renderExpenses()
 
     expect(within(screen.getByTestId('expense-e1')).getByTestId('expense-my-share').textContent).toBe(
-      'Your share: €10.00'
+      'Bruno paid €30.00 and your share is €10.00, so you owe Bruno €10.00.'
     )
     expect(within(screen.getByTestId('expense-e2')).getByTestId('expense-my-share').textContent).toBe(
-      'Your share: €5.01'
+      'You paid €10.01 and your share is €5.01, so you are owed €5.00.'
     )
   })
 
@@ -169,15 +171,14 @@ describe('Expenses', () => {
 
     const item = screen.getByTestId('expense-e2')
     expect(within(item).getByTestId('expense-my-share').textContent).toBe(
-      'You are not part of this expense'
+      'A former member paid €10.01. You are not part of this expense.'
     )
-    expect(item.textContent).toContain('Paid by A former member')
   })
 
   it('says "you" when the current user paid', () => {
     renderExpenses()
 
-    expect(screen.getByTestId('expense-e2').textContent).toContain('Paid by you')
+    expect(screen.getByTestId('expense-e2').textContent).toContain('You paid €10.01')
   })
 
   it('invites the group to add the first expense', () => {
@@ -218,7 +219,14 @@ describe('Expenses', () => {
     await waitFor(() =>
       expect(actions.saveExpense).toHaveBeenCalledWith(
         'trip-1',
-        { description: 'Taxi', amount: '12', paidBy: 'ana', participants: ['ana', 'bruno'] },
+        {
+          description: 'Taxi',
+          amount: '12',
+          paidBy: 'ana',
+          participants: ['ana', 'bruno'],
+          splitMode: 'equal',
+          shares: {},
+        },
         'e2'
       )
     )
@@ -366,3 +374,101 @@ describe('Expenses', () => {
     expect(screen.getByTestId('my-expenses-empty')).toBeTruthy()
   })
 })
+
+describe('custom splits (US-5.4)', () => {
+  const splitMode = (name: string) => screen.getByRole('radio', { name }) as HTMLInputElement
+
+  afterEach(() => {
+    cleanup();
+  })
+
+  it('splits equally by default and shows no per-person fields', () => {
+    renderExpenses()
+
+    expect(splitMode('Equally').checked).toBe(true)
+    expect(screen.queryByLabelText('Amount for Ana')).toBeNull()
+    expect(screen.queryByTestId('split-total')).toBeNull()
+  })
+
+  it('shows one amount field per participant with the total assigned so far', () => {
+    renderExpenses()
+
+    fireEvent.change(amount(), { target: { value: '10' } })
+    fireEvent.click(splitMode('Custom amounts'))
+    fireEvent.click(checkbox('Carla'))
+    fireEvent.change(screen.getByLabelText('Amount for Ana'), { target: { value: '7' } })
+
+    expect(screen.queryByLabelText('Amount for Carla')).toBeNull()
+    expect(screen.getByTestId('split-total').textContent).toBe('€7.00 of €10.00 assigned')
+
+    fireEvent.change(screen.getByLabelText('Amount for Bruno'), { target: { value: '3' } })
+    expect(screen.getByTestId('split-total').textContent).toBe('€10.00 of €10.00 assigned')
+  })
+
+  it('shows the percentages assigned so far', () => {
+    renderExpenses()
+
+    fireEvent.click(splitMode('Percentages'))
+    fireEvent.change(screen.getByLabelText('Percentage for Ana'), { target: { value: '33.33' } })
+
+    expect(screen.getByTestId('split-total').textContent).toBe('33.33% of 100% assigned')
+  })
+
+  it('shows a zero total while the amount is empty or invalid', () => {
+    renderExpenses()
+
+    fireEvent.click(splitMode('Custom amounts'))
+
+    expect(screen.getByTestId('split-total').textContent).toBe('€0.00 of €0.00 assigned')
+  })
+
+  it('sends the typed shares with the expense', async () => {
+    renderExpenses()
+
+    fireEvent.change(description(), { target: { value: 'Dinner' } })
+    fireEvent.change(amount(), { target: { value: '10' } })
+    fireEvent.click(splitMode('Custom amounts'))
+    fireEvent.click(checkbox('Carla'))
+    fireEvent.change(screen.getByLabelText('Amount for Ana'), { target: { value: '7' } })
+    fireEvent.change(screen.getByLabelText('Amount for Bruno'), { target: { value: '3' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add expense' }))
+
+    await waitFor(() =>
+      expect(actions.saveExpense).toHaveBeenCalledWith(
+        'trip-1',
+        expect.objectContaining({
+          splitMode: 'amounts',
+          participants: ['ana', 'bruno'],
+          shares: { ana: '7', bruno: '3' },
+        }),
+        undefined
+      )
+    )
+  })
+
+  it('opens an expense with unequal shares as custom amounts, with the shares filled in', () => {
+    const lopsided: Expense = {
+      ...taxi,
+      participants: [
+        { userId: 'ana', shareCents: 700 },
+        { userId: 'bruno', shareCents: 301 },
+      ],
+    }
+    renderExpenses({ expenses: [lopsided] })
+
+    fireEvent.click(screen.getByTestId('edit-expense-e2'))
+
+    expect(splitMode('Custom amounts').checked).toBe(true)
+    expect((screen.getByLabelText('Amount for Ana') as HTMLInputElement).value).toBe('7.00')
+    expect((screen.getByLabelText('Amount for Bruno') as HTMLInputElement).value).toBe('3.01')
+  })
+
+  it('opens an equal expense as an equal split', () => {
+    renderExpenses()
+
+    fireEvent.click(screen.getByTestId('edit-expense-e2'))
+
+    expect(splitMode('Equally').checked).toBe(true)
+  })
+})
+
