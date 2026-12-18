@@ -1,6 +1,6 @@
 # PlanIt!
- 
-> **A collaborative trip planning application based on standardized decision-making processes.**
+
+PlanIt! gives groups of friends one shared workspace to agree on dates, decide where to go, build an itinerary, and split trip costs.
 
 ---
 
@@ -13,35 +13,30 @@
 
 ## Project Vision
 
-The full Product Vision Board (vision, target group, needs, product and business goals) is in [`docs/iterations/3/00-product-vision.md`](docs/iterations/3/00-product-vision.md).
-
-### The Problem
-Going out is fun; planning trips and managing logistics isn't. Many group trips are abandoned or turn stressful due to:
-- **Availability conflicts** and back-and-forth messaging across disparate chats.
-- **Disorganized itineraries** where opinions are lost and decisions lack consensus.
-- **Unfair or confusing bill splitting** that causes lingering friction among friends.
-
-### The Solution
-**PlanIt!** provides an all-in-one collaborative workspace that standardizes group decision-making:
-- **Interactive Spatial Discovery:** Explore destinations on a full-screen interactive map, search for landmarks and restaurants, and drop categorized recommendation pins.
-- **Collaborative Workspaces:** Create shared trip rooms where participants align preferences and activities.
-- **Automated Date Consensus:** Propose candidate travel windows and let the platform find overlapping dates where everyone is available.
-- **In-Place Pin Voting:** Democratically vote on proposed places and lock winning spots into the itinerary.
-- **Smart Expense Splitting:** Track shared costs and automatically calculate simplified debt settlements so everyone pays their fair share.
+Trip details can get scattered across group chats, leaving members unsure who is available, which places made the plan, or who owes what. PlanIt! keeps those decisions and their outcomes visible to everyone in the trip. [Product Vision Board](docs/iterations/4/00-product-vision.md)
 
 ---
 
-## Key Features & Roadmap
+## Key Features
 
 | Feature Area | Description |
 | :--- | :--- |
-| **Interactive Map & Discovery** | Full-screen Carto Leaflet map centered on Portugal, place search with OpenStreetMap Nominatim, and categorized pin markers |
-| **Authentication & Workspaces** | Secure user registration, authentication, and session handling via Supabase Auth | **Live (Vertical Prototype)** |
-| **Trip Workspaces** | Create and manage custom trips with dedicated workspaces and member collaboration |
-| **Date Consensus** | Propose candidate date windows and calculate optimal group availability |
-| **Pin Voting & Decisions** | Upvote/downvote proposed places directly on the map to build itineraries |
-| **Daily Itinerary Sequencing** | Group confirmed locations into daily schedules and filter map views by day |
-| **Shared Expense Splitting** | Log shared expenses and generate debt settlement summaries |
+| **Trip workspaces** | Create a trip, invite members by link or code, and manage organizer and member roles. |
+| **Dates and availability** | Propose travel windows, collect availability, and use ranked date suggestions before locking the trip dates. |
+| **Map and place decisions** | Search for places, add categorized pins, vote or comment on proposals, and confirm spots for the itinerary. |
+| **Itinerary** | Assign confirmed spots to days, schedule and reorder events, and explore the plan on a timeline or a filtered map. |
+| **Expenses and settlements** | Split costs equally, by amount, or by percentage. Link expenses to itinerary events, see your expense history, and confirm settlement payments. |
+| **Preferences and notifications** | Share budget ranges and activity preferences, see a group summary, and receive in-app updates about trip activity. |
+
+## Iteration History
+
+| Claim | What the iteration delivered |
+| :--- | :--- |
+| [Iteration 0](docs/iterations/0/claim.md) | Vertical prototype with sign-up and sign-in, an interactive map, place search, and pin dropping. |
+| [Iteration 1](docs/iterations/1/claim.md) | Shared trip workspaces, member invites and management, pin voting, candidate dates, and availability. |
+| [Iteration 2](docs/iterations/2/claim.md) | Date suggestions and locking, organizer transfer, pin confirmation and editing, and expanded browser acceptance coverage. |
+| [Iteration 3](docs/iterations/3/CLAIM.md) | Pin categories and comments, daily itinerary scheduling and filters, shared expenses, and simplified settlements. |
+| [Iteration 4](docs/iterations/4/CLAIM.md) | Custom splits, settlement payment confirmation, itinerary-linked expenses, personal expense history, in-app notifications, and member preferences. |
 
 ---
 
@@ -54,20 +49,16 @@ Detailed specifications, requirements, user stories, and architecture records ar
 - 📋 **[Epics and User Stories](https://github.com/MESW-LES-2627/les-project-group-2/wiki/Epics-and-User-Stories)** — Comprehensive user stories across all 6 epics.
 - 🚀 **[Milestone 1: Vertical Prototype](https://github.com/MESW-LES-2627/les-project-group-2/milestone/1)** — Slice deliverables and acceptance criteria.
 - 📦 **[Milestone 2: Minimum Viable Product (MVP)](https://github.com/MESW-LES-2627/les-project-group-2/milestone/2)** — MVP scope and issue backlog.
-- 📑 **[Iteration 0 Claim](docs/iterations/0/claim.md)** — Permalinks, delivery claim, retrospective, and AI log for Iteration 0.
 
 ---
 
 ## Getting Started & Contributing
 
-Looking to run the project locally, set up the Docker database, run unit tests, or contribute?
+The [Contributing Guide](CONTRIBUTING.md) covers Node.js and Docker prerequisites, environment setup, and the development workflow.
 
-**Please refer to our [Contributing Guide (CONTRIBUTING.md)](CONTRIBUTING.md)** for:
-- Local prerequisites (Node.js, Docker).
-- Starting the local Supabase & PostgreSQL Docker stack (`npm run db:start`).
-- Running the Next.js development server (`npm run dev`).
-- Executing Vitest unit tests and coverage checks (`npm test`).
-- Code style, ESLint validation, and our Definition of Done.
+After setting up the environment, start local Supabase with `npm run db:start` and the Next.js server with `npm run dev`. Open [the local app](http://localhost:3000).
+
+Run `npm test` for Vitest with coverage and the Playwright browser suite. The [Iteration 4 testing guide](docs/iterations/4/04-testing.md) lists the individual test commands and the new specs.
 
 ---
 
