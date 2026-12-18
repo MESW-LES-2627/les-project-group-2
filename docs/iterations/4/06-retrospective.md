@@ -6,7 +6,7 @@
 
 ## What went well
 
-- **Completed the remaining Epic 5 and Epic 6 stories.** All six planned stories (US-5.3, US-5.4, US-5.5, US-5.6, US-6.1, US-6.2) were implemented with unit tests, pgTAP database tests, and Playwright acceptance specs.
+- **Completed the remaining Epic 5 and Epic 6 stories.** The six planned stories shipped with five dedicated Playwright specs, unit tests, and four pgTAP database suites. In-app notifications are covered by Vitest and pgTAP. [Story evidence](03-stories.md#delivered-stories)
 - **Migration Guard caught history issues before merge.** The automated migration guard flagged out-of-order and modified migrations during PR integration, keeping the clean database rebuild reliable.
 
 ## Puzzles

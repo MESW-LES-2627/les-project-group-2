@@ -46,7 +46,7 @@
 | Item | Value |
 | :--- | :--- |
 | **Staging snapshot** | [`2735132f`](https://github.com/MESW-LES-2627/les-project-group-2/commit/2735132f) |
-| **User stories delivered** | US-5.3 · US-5.4 · US-5.5 · US-5.6 · US-6.1 · US-6.2 |
+| **User stories delivered** | [Six stories and 23 story points](03-stories.md#summary) across Epics 5 and 6 |
 | **Quality work delivered** | Five Playwright acceptance specs and four pgTAP suites (`settlement_payments`, `expense_custom_split`, `trip_member_preferences`, `trip_notifications`). |
 | **Application tests** | 842 Vitest passed (97 files) · Playwright acceptance suite in `acceptanceTests/` |
 | **Line coverage** | >90% (enforced by Vitest CI threshold) |
