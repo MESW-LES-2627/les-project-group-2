@@ -14,7 +14,7 @@ Going out is fun. Planning trips is not. **PlanIt!** gives a group of friends on
 
 | Section | Content |
 | :--- | :--- |
-| **Target group** | People who like going out socializing. |
+| **Target group** | Groups of friends planning trips together, with an organizer who creates the trip and members who help plan it. The initial market is trips within Portugal. |
 | **Needs** | <ul><li>Find dates when everybody is available, without back-and-forth messaging.</li><li>Keep proposals and opinions in one place and reach a decision the whole group accepts.</li><li>See the plan as a map and a timeline.</li><li>Split shared costs fairly, with no lingering resentment.</li></ul> |
 | **Product** | A web application with shared **trip workspaces**.<ul><li>**Interactive map:** drop and categorize pins (Stay, Visit, Activity, Food, Meeting Point) and comment on them.</li><li>**Date consensus:** propose date windows and get the best dates for the group.</li><li>**Voting:** vote on proposed places and lock the winners.</li><li>**Itinerary:** assign confirmed places to days, schedule them and follow a timeline.</li><li>**Expenses:** split shared costs, link them to itinerary events, review each member's expense history, and confirm settlement payments.</li><li>**Collaboration:** receive in-app updates and share trip preferences with the group.</li></ul> |
 | **Business goals** | <ul><li>Fewer trips cancelled because of organization problems.</li><li>Less time spent organizing a trip.</li><li>Decisions that the group reaches in a standard way, with a visible result.</li><li>No disputes over bill splitting, since every share is calculated.</li></ul> |

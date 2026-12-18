@@ -16,7 +16,7 @@
 | **Staging** | [https://planit2-staging.vercel.app](https://planit2-staging.vercel.app) | Live staging preview deployment on Vercel (auto-deployed from `staging`) with a dedicated staging Supabase database |
 | **Pipeline** | [GitHub Actions Pipelines](https://github.com/MESW-LES-2627/les-project-group-2/actions) | [Checks workflow](https://github.com/MESW-LES-2627/les-project-group-2/blob/staging/.github/workflows/checks.yaml) & [Deploy workflow](https://github.com/MESW-LES-2627/les-project-group-2/blob/staging/.github/workflows/deploy.yml) |
 | **MVP** | [Milestone 2: Minimum Viable Product (MVP)](https://github.com/MESW-LES-2627/les-project-group-2/milestone/2) | [Business Model & Features (Wiki)](https://github.com/MESW-LES-2627/les-project-group-2/wiki/Business-Model#features-and-assumptions) · [Epics & User Stories (Wiki)](https://github.com/MESW-LES-2627/les-project-group-2/wiki/Epics-and-User-Stories) |
-| **Vision** | [Product Vision board](00-product-vision.md) | Vision, target group, needs, product and business goals. Also in the [Wiki](https://github.com/MESW-LES-2627/les-project-group-2/wiki/Business-Model#product-vision) and the [README](https://github.com/MESW-LES-2627/les-project-group-2/blob/main/README.md#project-vision) |
+| **Vision** | [Product Vision (Wiki)](https://github.com/MESW-LES-2627/les-project-group-2/wiki/Business-Model#product-vision) | Also documented in [README and Project Vision](https://github.com/MESW-LES-2627/les-project-group-2/blob/main/README.md#project-vision) |
 | **Stories in this increment** | [Stories in this increment](03-stories.md) | Milestone 2 stories delivered in Iteration 3, with issues, pull requests and evidence |
 | **How to run the tests** | [How to run the tests](04-testing.md) | Commands, current results and the tests added in this increment |
 | **Retrospective** | [Retrospective](06-retrospective.md) | Carryover, review and the next process change |
@@ -30,7 +30,6 @@
 | # | Document | Main structure section(s) it contains |
 | :--- | :--- | :--- |
 | — | [This page](CLAIM.md) | Header, permalinks, reading guide and board |
-| 00 | [Product vision](00-product-vision.md) | Product Vision Board: vision, target group, needs, product and business goals |
 | 01 | [Delivery, environments and product](01-delivery.md) | Delivery · Environments · Product |
 | 02 | [What runs on this tag](02-what-runs.md) | What Runs on This Tag |
 | 03 | [Stories in this increment](03-stories.md) | Stories in This Increment |
