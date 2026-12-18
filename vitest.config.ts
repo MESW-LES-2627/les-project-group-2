@@ -18,7 +18,7 @@ export default defineConfig({
     include : ['tests/**/*.{test,spec}.{ts,tsx}'],
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'lcov', 'html'],
+      reporter: ['text', 'lcov', 'html','json-summary'],
       include: [
         'app/**/*.{ts,tsx}',
         'components/**/*.{ts,tsx}',      

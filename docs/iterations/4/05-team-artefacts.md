@@ -1,0 +1,19 @@
+# Team Artefacts
+
+| Artefact | Link | Notes |
+| :--- | :--- | :--- |
+| **Sprint board** | [LES Project Group 2](https://github.com/orgs/MESW-LES-2627/projects/4) · [Start and end screenshots](CLAIM.md#board) | Sprint start and closeout board state for Iteration 4. |
+| **Definition of Done** | [Wiki: Definition of Done](https://github.com/MESW-LES-2627/les-project-group-2/wiki/Business-Model#definition-of-done) | Explicit quality gates (>90% line coverage, zero compile/lint errors, PR approval, Doxygen comments, acceptance tests) |
+| **Product Vision** | [Product Vision board](00-product-vision.md) | Vision, target group, needs, product and business goals |
+| **Business Model** | [Wiki: Business Model](https://github.com/MESW-LES-2627/les-project-group-2/wiki/Business-Model) | Problem, solution, features and core project assumptions |
+| **Epics and User Stories** | [Wiki: Epics and User Stories](https://github.com/MESW-LES-2627/les-project-group-2/wiki/Epics-and-User-Stories) | Breakdown of all 6 project epics and associated stories |
+| **Contributing Guide** | [`CONTRIBUTING.md`](https://github.com/MESW-LES-2627/les-project-group-2/blob/staging/CONTRIBUTING.md) | Branching, local setup, testing, review and Definition of Done |
+| **Database Migrations** | [`supabase/migrations/`](https://github.com/MESW-LES-2627/les-project-group-2/tree/staging/supabase/migrations) | Adds versioned migrations for member preferences, custom expense splits, settlement payments, in-app notifications, and linking expenses to pins. |
+| **Database Tests** | [`supabase/tests/`](https://github.com/MESW-LES-2627/les-project-group-2/tree/staging/supabase/tests) | pgTAP suites including new cases for `trip_member_preferences`, `expense_custom_split`, `settlement_payments`, and `trip_notifications`. |
+| **Browser Acceptance Tests** | [`acceptanceTests/`](https://github.com/MESW-LES-2627/les-project-group-2/tree/staging/acceptanceTests) · [`playwright.config.ts`](https://github.com/MESW-LES-2627/les-project-group-2/blob/staging/playwright.config.ts) | Five new Playwright spec files added for US-5.3, US-5.4, US-5.5, US-5.6, and US-6.2. See [How to Run the Tests](04-testing.md). |
+| **Deterministic Test Data** | [`utils/supabase/test-session.ts`](https://github.com/MESW-LES-2627/les-project-group-2/blob/staging/utils/supabase/test-session.ts) | The Playwright test session models expenses, settlements, notifications and preferences for repeatable browser scenarios. |
+| **Vitest Tests** | [`tests/`](https://github.com/MESW-LES-2627/les-project-group-2/tree/staging/tests) | Unit and component tests covering business logic and server actions. |
+| **Migration Guard** | [`scripts/check-migrations.sh`](https://github.com/MESW-LES-2627/les-project-group-2/blob/staging/scripts/check-migrations.sh) · [PR #78](https://github.com/MESW-LES-2627/les-project-group-2/pull/78) | Rejects edited, deleted, renamed, duplicated or out-of-order migrations and validates a clean database rebuild before merge |
+| **CI/CD Quality & Deployment Workflows** | [`.github/workflows/checks.yaml`](https://github.com/MESW-LES-2627/les-project-group-2/blob/staging/.github/workflows/checks.yaml) · [`.github/workflows/deploy.yml`](https://github.com/MESW-LES-2627/les-project-group-2/blob/staging/.github/workflows/deploy.yml) | Pull-request validation (`Migration Guard`, `Database`, lint, Vitest, Playwright, `Build`), verify-migrations, automated Supabase migrations and Vercel deployments |
+| **Local Development Stack** | [`docker-compose.yml`](https://github.com/MESW-LES-2627/les-project-group-2/blob/staging/docker-compose.yml) · [`supabase/config.toml`](https://github.com/MESW-LES-2627/les-project-group-2/blob/staging/supabase/config.toml) | Containerized Postgres, GoTrue authentication, Studio and Mailpit |
+| **Iteration 3 Claim** | [`docs/iterations/3/CLAIM.md`](../3/CLAIM.md) | Previous increment, kept for comparison |

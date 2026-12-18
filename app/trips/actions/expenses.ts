@@ -36,10 +36,11 @@ async function authenticate() {
 }
 
 /**
- * @brief Logs a new expense, or edits an existing one, and splits it equally between the participants.
+ * @brief Logs a new expense, or edits an existing one, and splits it between the participants: equally,
+ * by custom amounts or by percentages (US-5.4).
  * Only the payer or the trip organizer can edit an expense.
  * @param tripId The unique identifier of the trip.
- * @param input The description, amount (e.g. "12.50"), payer and participants.
+ * @param input The description, amount (e.g. "12.50"), payer, participants and optional custom split.
  * @param expenseId The expense to edit. Omit it to log a new expense.
  * @return ExpenseResult with success flag or an error message.
  */
@@ -70,6 +71,8 @@ export async function saveExpense(
     p_amount_cents: expense.amountCents,
     p_paid_by: expense.paidBy,
     p_participants: expense.participants,
+    p_pin_id: expense.pinId,
+    ...(expense.shares ? { p_shares: expense.shares } : {}),
   })
 
   if (error) {
@@ -80,6 +83,7 @@ export async function saveExpense(
   }
 
   revalidatePath(`/trips/${tripId}`)
+  revalidatePath(`/trips/${tripId}/map`)
   return { success: true }
 }
 
@@ -109,5 +113,6 @@ export async function deleteExpense(tripId: string, expenseId: string): Promise<
   }
 
   revalidatePath(`/trips/${tripId}`)
+  revalidatePath(`/trips/${tripId}/map`)
   return { success: true }
 }
