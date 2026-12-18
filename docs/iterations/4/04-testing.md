@@ -1,6 +1,6 @@
 # How to Run the Tests
 
-Documented in [README and Local Development Setup](https://github.com/MESW-LES-2627/les-project-group-2/blob/main/README.md#local-development-setup)
+Documented in [Getting Started in the README](../../../README.md#getting-started--contributing)
 and in [CONTRIBUTING.md](https://github.com/MESW-LES-2627/les-project-group-2/blob/staging/CONTRIBUTING.md).
 
 ## Commands
