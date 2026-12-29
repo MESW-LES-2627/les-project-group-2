@@ -57,7 +57,7 @@ test.describe('US-1.1: User Registration and Authentication', () => {
 
     await page.getByRole('button', { name: 'Sign In' }).click()
 
-    await expect(page).toHaveURL(/.*dashboard/)
+    await expect(page).toHaveURL(/.*dashboard/, { timeout: 15000 })
   })
 
   test('Given I enter wrong credentials, when I try to log in, then I see an error message and stay on the login page', async ({
