@@ -63,7 +63,7 @@ describe('Auth Actions', () => {
       formData.append('password', 'wrong')
 
       const result = await login(null, formData)
-      expect(result).toEqual({ error: 'Invalid credentials' })
+      expect(result).toEqual({ error: 'Unable to sign in. Please check your details and try again.' })
       expect(navigation.redirect).not.toHaveBeenCalled()
     })
 
@@ -96,16 +96,41 @@ describe('Auth Actions', () => {
     })
   })
 
+  it('rejects external redirect destinations', async () => {
+    mockAuth.signInWithPassword.mockResolvedValueOnce({ error: null })
+    const formData = new FormData()
+    formData.append('email', 'user@example.com')
+    formData.append('password', 'secret')
+    formData.append('redirectTo', '//example.com')
+    await login(null, formData)
+    expect(navigation.redirect).toHaveBeenCalledWith('/dashboard')
+  })
+
   describe('signup', () => {
+    it('rejects missing and malformed fields before contacting Supabase', async () => {
+      const missing = new FormData()
+      expect(await signup(null, missing)).toEqual({ error: 'Username is required' })
+      missing.set('username', 'Tester')
+      missing.set('email', 'not-an-email')
+      expect(await signup(null, missing)).toEqual({ error: 'Enter a valid email address.' })
+      missing.set('email', 'test@example.com')
+      missing.set('password', 'short')
+      expect(await signup(null, missing)).toEqual({ error: 'Password must be at least 6 characters.' })
+      missing.set('password', 'secret123')
+      expect(await signup(null, missing)).toEqual({ error: 'Passwords do not match.' })
+      expect(mockAuth.signUp).not.toHaveBeenCalled()
+    })
+
     it('returns error when passwords do not match', async () => {
       const formData = new FormData()
+      formData.append('username', 'Tester')
       formData.append('email', 'test@example.com')
       formData.append('password', 'secret123')
       formData.append('password_conf', 'different')
 
       const result = await signup(null, formData)
       expect(result).toEqual({
-        error: "Something went wrong. Pheraps the passwords don't match?",
+        error: 'Passwords do not match.',
       })
       expect(mockAuth.signUp).not.toHaveBeenCalled()
     })
@@ -131,9 +156,11 @@ describe('Auth Actions', () => {
       const formData = new FormData()
       formData.append('email', 'exists@example.com')
       formData.append('password', 'secret')
+      formData.append('username', 'Tester')
+      formData.append('password_conf', 'secret')
 
       const result = await signup(null, formData)
-      expect(result).toEqual({ error: 'User already exists' })
+      expect(result).toEqual({ error: 'Unable to sign up. Please check your details and try again.' })
       expect(navigation.redirect).not.toHaveBeenCalled()
     })
 
@@ -146,14 +173,13 @@ describe('Auth Actions', () => {
       const formData = new FormData()
       formData.append('email', 'new@example.com')
       formData.append('password', 'secret')
+      formData.append('username', 'Tester')
+      formData.append('password_conf', 'secret')
 
       await signup(null, formData)
       expect(cache.revalidatePath).toHaveBeenCalledWith('/', 'layout')
       expect(navigation.redirect).toHaveBeenCalledWith('/dashboard')
-      expect(mockUpdate).toHaveBeenCalledWith({
-        username: null,
-        avatar_url: null,
-      })
+      expect(mockUpdate).not.toHaveBeenCalled()
     })
 
     it('uploads profile pic and updates profiles table when image is provided', async () => {
@@ -206,7 +232,7 @@ describe('Auth Actions', () => {
       formData.append('profile_pic', avatarFile)
 
       const result = await signup(null, formData)
-      expect(result).toEqual({ error: 'Upload error from storage' })
+      expect(result).toEqual({ error: 'Your account was created, but your picture could not be saved. Sign in and update it from your profile.' })
       expect(navigation.redirect).not.toHaveBeenCalled()
     })
 
@@ -220,9 +246,13 @@ describe('Auth Actions', () => {
       const formData = new FormData()
       formData.append('email', 'fail@example.com')
       formData.append('password', 'secret')
+      formData.append('username', 'Tester')
+      formData.append('password_conf', 'secret')
+      formData.append('profile_pic', new File(['image'], 'avatar.png'))
+      vi.mocked(imageLib.savePicture).mockResolvedValueOnce({ success: true, url: 'https://example.com/avatar.png' })
 
       const result = await signup(null, formData)
-      expect(result).toEqual({ error: 'DB profiles update failed' })
+      expect(result).toEqual({ error: 'Your account was created, but your picture could not be saved. Sign in and update it from your profile.' })
       expect(navigation.redirect).not.toHaveBeenCalled()
     })
 
@@ -235,6 +265,8 @@ describe('Auth Actions', () => {
       const formData = new FormData()
       formData.append('email', 'new@example.com')
       formData.append('password', 'secret')
+      formData.append('username', 'Tester')
+      formData.append('password_conf', 'secret')
       formData.append('redirectTo', '/trips/join?code=XYZ123')
 
       await signup(null, formData)
@@ -250,10 +282,12 @@ describe('Auth Actions', () => {
       const formData = new FormData()
       formData.append('email', 'new@example.com')
       formData.append('password', 'secret')
+      formData.append('username', 'Tester')
+      formData.append('password_conf', 'secret')
 
       const result = await signup(null, formData)
       expect(result).toEqual({
-        error: 'Verify your email. If you are already registered, please consider logging in.',
+        message: 'If registration was successful, check your email for confirmation. If you already have an account, sign in.',
       })
       expect(navigation.redirect).not.toHaveBeenCalled()
     })

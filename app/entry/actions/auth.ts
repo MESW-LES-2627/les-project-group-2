@@ -12,21 +12,35 @@ export type AuthState = {
 
 function resolveRedirectDestination(formData: FormData): string {
   const rawRedirect = formData.get('redirectTo') as string
-  return rawRedirect && rawRedirect.startsWith('/') ? rawRedirect : '/dashboard'
+  return typeof rawRedirect === 'string' && /^\/(?![\/\\])/.test(rawRedirect) && !/[\\\u0000-\u001f]/.test(rawRedirect) ? rawRedirect : '/dashboard'
+}
+
+function authErrorMessage(error: { code?: string }, action: 'login' | 'signup'): string {
+  if (error.code === 'invalid_credentials') return 'Invalid email or password.'
+  if (error.code === 'email_not_confirmed') return 'Please confirm your email before signing in.'
+  if (error.code === 'weak_password') return 'Please choose a stronger password.'
+  if (error.code === 'over_request_rate_limit' || error.code === 'over_email_send_rate_limit') return 'Too many attempts. Please wait and try again.'
+  if (error.code === 'user_already_exists') return 'Unable to create the account. Try signing in instead.'
+  return action === 'login' ? 'Unable to sign in. Please check your details and try again.' : 'Unable to sign up. Please check your details and try again.'
 }
 
 export async function login(
   prevState: AuthState,
   formData: FormData
 ): Promise<AuthState> {
+  const email = formData.get('email')
+  const password = formData.get('password')
+  if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
+    return { error: 'Enter your email and password.' }
+  }
   const supabase = await createClient()
 
   const { error } = await supabase.auth.signInWithPassword({
-    email: formData.get('email') as string,
-    password: formData.get('password') as string,
+    email: email.trim(),
+    password,
   })
 
-  if (error) { return { error: error.message }}
+  if (error) { return { error: authErrorMessage(error, 'login') }}
 
   const destination = resolveRedirectDestination(formData)
 
@@ -36,20 +50,20 @@ export async function login(
 }
 
 function validateSignupForm(formData: FormData): { error?: string; username: string; email: string; password: string } {
-  const password = formData.get('password') as string
-  const passwordConf = formData.get('password_conf') as string | null
-  const user = (formData.get('username') as string) || ''
-  const email = formData.get('email') as string
+  const password = formData.get('password')
+  const passwordConf = formData.get('password_conf')
+  const username = formData.get('username')
+  const email = formData.get('email')
+  const empty = { username: '', email: '', password: '' }
 
-  if (formData.has('password_conf') && password !== passwordConf) {
-    return { error: "Something went wrong. Pheraps the passwords don't match?", username: user, email, password }
+  if (typeof username !== 'string' || !username.trim()) return { ...empty, error: 'Username is required' }
+  if (typeof email !== 'string' || !email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    return { ...empty, error: 'Enter a valid email address.' }
   }
+  if (typeof password !== 'string' || password.length < 6) return { ...empty, error: 'Password must be at least 6 characters.' }
+  if (typeof passwordConf !== 'string' || password !== passwordConf) return { ...empty, error: 'Passwords do not match.' }
+  return { username: username.trim(), email: email.trim(), password }
 
-  if (formData.has('username') && !user.trim()) {
-    return { error: 'Username is required', username: user, email, password }
-  }
-
-  return { username: user, email, password }
 }
 
 async function uploadSignupAvatar(
@@ -117,25 +131,31 @@ export async function signup(
     email: validation.email,
     password: validation.password,
     options: {
-      data: { username: validation.username },
+      data: { username: validation.username.trim() },
     },
   })
 
-  if (error) { return { error: error.message }}
+  if (error) { return { error: authErrorMessage(error, 'signup') }}
 
   if (!data?.session) {
-    return { error: 'Verify your email. If you are already registered, please consider logging in.' }
+    return { message: 'If registration was successful, check your email for confirmation. If you already have an account, sign in.' }
   }
 
   const userId = extractUserId(data)
   const avatarResult = await uploadSignupAvatar(formData, userId, supabase)
   if (avatarResult.error) {
-    return { error: avatarResult.error }
+    return { error: 'Your account was created, but your picture could not be saved. Sign in and update it from your profile.' }
+  }
+
+  if (!avatarResult.avatarUrl) {
+    revalidatePath('/', 'layout')
+    redirect(resolveRedirectDestination(formData))
+    return null
   }
 
   const profileUpdate = await updateProfileAfterSignup(supabase, userId, validation.username, avatarResult.avatarUrl)
   if (profileUpdate.error) {
-    return { error: profileUpdate.error }
+    return { error: 'Your account was created, but your picture could not be saved. Sign in and update it from your profile.' }
   }
 
   const destination = resolveRedirectDestination(formData)
