@@ -99,6 +99,11 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run tests
+        # Browser tests use test-session cookies; the proxy still needs client configuration
+        # for the initial unauthenticated server readiness request.
+        env:
+          SUPABASE_URL: http://127.0.0.1:54321
+          SUPABASE_KEY: ci-placeholder-key
         run: |
           set -o pipefail
           npm test 2>&1 | tee test-output.txt

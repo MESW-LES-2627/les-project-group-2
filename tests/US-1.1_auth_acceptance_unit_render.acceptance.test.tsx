@@ -49,14 +49,14 @@ describe('US-1.1 Acceptance Tests: User Registration and Authentication', () => 
 
       expect(screen.getByText('PlanIt!')).toBeDefined()
       expect(screen.getByText('Create or join groups')).toBeDefined()
-      expect(screen.getByText('Plan iteneraries')).toBeDefined()
+      expect(screen.getByText('Plan itineraries')).toBeDefined()
       expect(screen.getByText('Organize dates and spendings')).toBeDefined()
       expect(screen.getByText('Live new adventures')).toBeDefined()
 
       // Initial view shows login form
       expect(screen.getByText('Welcome back!')).toBeDefined()
-      expect(screen.getByPlaceholderText('Email')).toBeDefined()
-      expect(screen.getByPlaceholderText('Password')).toBeDefined()
+      expect(screen.getByLabelText('Email')).toBeDefined()
+      expect(screen.getByLabelText('Password')).toBeDefined()
     })
 
     it('allows user to switch between Login and Sign Up flows', () => {
@@ -77,14 +77,14 @@ describe('US-1.1 Acceptance Tests: User Registration and Authentication', () => 
   describe('Scenario: User interacts with Login form', () => {
     it('toggles password visibility when requested by user', () => {
       render(<LoginBox onSwitch={vi.fn()} />)
-      const passwordInput = screen.getByPlaceholderText('Password')
+      const passwordInput = screen.getByLabelText('Password')
       expect(passwordInput.getAttribute('type')).toBe('password')
 
-      const toggleBtn = screen.getByLabelText('Mostrar palavra-passe')
+      const toggleBtn = screen.getByLabelText('Show password')
       fireEvent.click(toggleBtn)
       expect(passwordInput.getAttribute('type')).toBe('text')
 
-      fireEvent.click(screen.getByLabelText('Esconder palavra-passe'))
+      fireEvent.click(screen.getByLabelText('Hide password'))
       expect(passwordInput.getAttribute('type')).toBe('password')
     })
 
@@ -103,10 +103,10 @@ describe('US-1.1 Acceptance Tests: User Registration and Authentication', () => 
     it('renders all required registration fields', () => {
       render(<SignUpBox onSwitch={vi.fn()} />)
 
-      expect(screen.getByPlaceholderText('Username')).toBeDefined()
-      expect(screen.getByPlaceholderText('Email')).toBeDefined()
-      expect(screen.getByPlaceholderText('Password')).toBeDefined()
-      expect(screen.getByPlaceholderText('Confirm password')).toBeDefined()
+      expect(screen.getByLabelText('Username')).toBeDefined()
+      expect(screen.getByLabelText('Email')).toBeDefined()
+      expect(screen.getByLabelText('Password')).toBeDefined()
+      expect(screen.getByLabelText('Confirm password')).toBeDefined()
     })
 
     it('displays registration feedback when account creation succeeds or fails', () => {

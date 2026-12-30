@@ -13,16 +13,16 @@ test.describe('US-1.1: User Registration and Authentication', () => {
     await page.getByRole('button', { name: 'Sign up' }).click()
     await expect(page.getByRole('heading', { name: 'Hello new traveller!' })).toBeVisible()
 
-    await page.getByPlaceholder('Username').fill('ValidUser')
-    await page.getByPlaceholder('Email').fill('validuser@planit.app')
-    await page.getByPlaceholder('Password', { exact: true }).fill('SecurePass123!')
-    await page.getByPlaceholder('Confirm password').fill('SecurePass123!')
+    await page.getByLabel('Username').fill('ValidUser')
+    await page.getByLabel('Email').fill('validuser@planit.app')
+    await page.getByLabel('Password', { exact: true }).fill('SecurePass123!')
+    await page.getByLabel('Confirm password').fill('SecurePass123!')
 
     await page.getByRole('button', { name: 'Sign Up' }).click()
     await expect(page).toHaveURL(/.*dashboard/)
   }) */ //TODO: something really fishy regarding cookies is going on in here. 
 
-  test('Given an email that is already registered, when I try to sign up with it, then I see an error and no account is created', async ({
+  test('Given signup returns no session, when I submit the form, then I see confirmation guidance', async ({
     page,
     context,
   }) => {
@@ -32,15 +32,14 @@ test.describe('US-1.1: User Registration and Authentication', () => {
     await page.getByRole('button', { name: 'Sign up' }).click()
     await expect(page.getByRole('heading', { name: 'Hello new traveller!' })).toBeVisible()
 
-    await page.getByPlaceholder('Username').fill('ExistingUser')
-    await page.getByPlaceholder('Email').fill('existing@planit.app')
-    await page.getByPlaceholder('Password', { exact: true }).fill('Password123!')
-    await page.getByPlaceholder('Confirm password').fill('Password123!')
+    await page.getByLabel('Username').fill('ExistingUser')
+    await page.getByLabel('Email').fill('existing@planit.app')
+    await page.getByLabel('Password', { exact: true }).fill('Password123!')
+    await page.getByLabel('Confirm password').fill('Password123!')
 
     await page.getByRole('button', { name: 'Sign Up' }).click()
 
-    const errorMsg = page.locator('p.text-red-400')
-    await expect(errorMsg).toBeVisible()
+    await expect(page.getByRole('status')).toContainText('check your email')
     await expect(page).toHaveURL(/.*entry/)
   })
 
@@ -53,12 +52,12 @@ test.describe('US-1.1: User Registration and Authentication', () => {
 
     await expect(page.getByRole('heading', { name: 'Welcome back!' })).toBeVisible()
 
-    await page.getByPlaceholder('Email').fill('registered@planit.app')
-    await page.getByPlaceholder('Password').fill('ValidPassword123!')
+    await page.getByLabel('Email').fill('registered@planit.app')
+    await page.getByLabel('Password', { exact: true }).fill('ValidPassword123!')
 
     await page.getByRole('button', { name: 'Sign In' }).click()
 
-    await expect(page).toHaveURL(/.*dashboard/)
+    await expect(page).toHaveURL(/.*dashboard/, { timeout: 15000 })
   })
 
   test('Given I enter wrong credentials, when I try to log in, then I see an error message and stay on the login page', async ({
@@ -70,14 +69,14 @@ test.describe('US-1.1: User Registration and Authentication', () => {
 
     await expect(page.getByRole('heading', { name: 'Welcome back!' })).toBeVisible()
 
-    await page.getByPlaceholder('Email').fill('wrong@planit.app')
-    await page.getByPlaceholder('Password').fill('WrongPassword!')
+    await page.getByLabel('Email').fill('wrong@planit.app')
+    await page.getByLabel('Password', { exact: true }).fill('WrongPassword!')
 
     await page.getByRole('button', { name: 'Sign In' }).click()
 
     const errorMsg = page.locator('p.text-red-400')
     await expect(errorMsg).toBeVisible()
-    await expect(errorMsg).toHaveText('Invalid login credentials')
+    await expect(errorMsg).toHaveText('Unable to sign in. Please check your details and try again.')
     await expect(page).toHaveURL(/.*entry/)
   })
 

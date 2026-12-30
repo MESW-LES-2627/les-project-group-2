@@ -61,14 +61,14 @@ describe('Entry Boxes Unit Tests', () => {
   describe('LoginBox', () => {
     it('toggles password visibility', () => {
       render(<LoginBox onSwitch={vi.fn()} />)
-      const passwordInput = screen.getByPlaceholderText('Password')
+      const passwordInput = screen.getByLabelText('Password')
       expect(passwordInput.getAttribute('type')).toBe('password')
 
-      const toggleBtn = screen.getByLabelText('Mostrar palavra-passe')
+      const toggleBtn = screen.getByLabelText('Show password')
       fireEvent.click(toggleBtn)
       expect(passwordInput.getAttribute('type')).toBe('text')
 
-      fireEvent.click(screen.getByLabelText('Esconder palavra-passe'))
+      fireEvent.click(screen.getByLabelText('Hide password'))
       expect(passwordInput.getAttribute('type')).toBe('password')
     })
 
@@ -86,10 +86,10 @@ describe('Entry Boxes Unit Tests', () => {
   describe('SignUpBox', () => {
     it('renders all required registration fields', () => {
       render(<SignUpBox onSwitch={vi.fn()} />)
-      expect(screen.getByPlaceholderText('Username')).toBeDefined()
-      expect(screen.getByPlaceholderText('Email')).toBeDefined()
-      expect(screen.getByPlaceholderText('Password')).toBeDefined()
-      expect(screen.getByPlaceholderText('Confirm password')).toBeDefined()
+      expect(screen.getByLabelText('Username')).toBeDefined()
+      expect(screen.getByLabelText('Email')).toBeDefined()
+      expect(screen.getByLabelText('Password')).toBeDefined()
+      expect(screen.getByLabelText('Confirm password')).toBeDefined()
     })
 
     it('displays registration feedback', () => {
