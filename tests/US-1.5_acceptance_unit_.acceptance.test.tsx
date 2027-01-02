@@ -5,9 +5,8 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import React from 'react'
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { TripMapContainer } from '@/components/map/TripMapContainer'
-import * as getMemberTripsModule from '@/app/trips/actions/get-member-trips'
 import type { UserMemberTrip } from '@/app/trips/actions/get-member-trips'
 
 const mockPush = vi.fn()
@@ -87,21 +86,18 @@ describe('US-1.5: My Trips Dashboard Acceptance Goals', () => {
       },
     ]
 
-    vi.spyOn(getMemberTripsModule, 'getUserMemberTrips').mockResolvedValue(memberTrips)
-
     // When I open the dashboard
-    render(<TripMapContainer currentUserEmail="traveler@planit.app" />)
-
-    // Open the trips panel
-    const tripsBtn = screen.getByTestId('toggle-trips-card-button')
-    fireEvent.click(tripsBtn)
+    render(
+      <TripMapContainer
+        currentUserEmail="traveler@planit.app"
+        initialTrips={memberTrips}
+      />
+    )
 
     // Then I see every trip I belong to
-    await waitFor(() => {
-      expect(screen.getByText('Azores Adventure')).toBeDefined()
-      expect(screen.getByText('Porto Wine Weekend')).toBeDefined()
-      expect(screen.getByText('Lisbon City Break')).toBeDefined()
-    })
+    expect(screen.getByText('Azores Adventure')).toBeDefined()
+    expect(screen.getByText('Porto Wine Weekend')).toBeDefined()
+    expect(screen.getByText('Lisbon City Break')).toBeDefined()
   })
 
   it('Given a trip in the list, then it shows its name, its dates (or "Dates not set") and its status: Planning, Dates locked or Finished', async () => {
@@ -150,27 +146,25 @@ describe('US-1.5: My Trips Dashboard Acceptance Goals', () => {
       },
     ]
 
-    vi.spyOn(getMemberTripsModule, 'getUserMemberTrips').mockResolvedValue(memberTrips)
+    render(
+      <TripMapContainer
+        currentUserEmail="traveler@planit.app"
+        initialTrips={memberTrips}
+      />
+    )
 
-    render(<TripMapContainer currentUserEmail="traveler@planit.app" />)
+    // 1. Planning trip without dates shows name, "Dates not set", and status "Planning"
+    expect(screen.getByText('Summer in Algarve')).toBeDefined()
+    expect(screen.getByText('Planning')).toBeDefined()
+    expect(screen.getByText('Dates not set')).toBeDefined()
 
-    const tripsBtn = screen.getByTestId('toggle-trips-card-button')
-    fireEvent.click(tripsBtn)
+    // 2. Dates locked trip shows name, its dates, and status "Dates locked"
+    expect(screen.getByText('Douro Valley Cruise')).toBeDefined()
+    expect(screen.getByText('Dates locked')).toBeDefined()
 
-    await waitFor(() => {
-      // 1. Planning trip without dates shows name, "Dates not set", and status "Planning"
-      expect(screen.getByText('Summer in Algarve')).toBeDefined()
-      expect(screen.getByText('Planning')).toBeDefined()
-      expect(screen.getByText('Dates not set')).toBeDefined()
-
-      // 2. Dates locked trip shows name, its dates, and status "Dates locked"
-      expect(screen.getByText('Douro Valley Cruise')).toBeDefined()
-      expect(screen.getByText('Dates locked')).toBeDefined()
-
-      // 3. Finished trip shows name, its dates, and status "Finished"
-      expect(screen.getByText('Gerês Hiking Camp')).toBeDefined()
-      expect(screen.getByText('Finished')).toBeDefined()
-    })
+    // 3. Finished trip shows name, its dates, and status "Finished"
+    expect(screen.getByText('Gerês Hiking Camp')).toBeDefined()
+    expect(screen.getByText('Finished')).toBeDefined()
 
     // Also expand the trip without dates to verify expanded view details
     const expandBtn1 = screen.getByTestId('trip-expand-btn-trip-planning')
@@ -214,16 +208,14 @@ describe('US-1.5: My Trips Dashboard Acceptance Goals', () => {
       },
     ]
 
-    vi.spyOn(getMemberTripsModule, 'getUserMemberTrips').mockResolvedValue(memberTrips)
+    render(
+      <TripMapContainer
+        currentUserEmail="traveler@planit.app"
+        initialTrips={memberTrips}
+      />
+    )
 
-    render(<TripMapContainer currentUserEmail="traveler@planit.app" />)
-
-    const tripsBtn = screen.getByTestId('toggle-trips-card-button')
-    fireEvent.click(tripsBtn)
-
-    await waitFor(() => {
-      expect(screen.getByText('Madeira Discovery Trip')).toBeDefined()
-    })
+    expect(screen.getByText('Madeira Discovery Trip')).toBeDefined()
 
     // Given I click a trip
     const tripRect = screen.getByTestId('trip-rectangle-trip-ws-999')
@@ -234,23 +226,20 @@ describe('US-1.5: My Trips Dashboard Acceptance Goals', () => {
   })
 
   it('Given I do not belong to any trip, when I open the dashboard, then I see an empty state with a "Create trip" button', async () => {
-    // Given I do not belong to any trip
-    vi.spyOn(getMemberTripsModule, 'getUserMemberTrips').mockResolvedValue([])
-
     // When I open the dashboard
-    render(<TripMapContainer currentUserEmail="newuser@planit.app" />)
-
-    const tripsBtn = screen.getByTestId('toggle-trips-card-button')
-    fireEvent.click(tripsBtn)
+    render(
+      <TripMapContainer
+        currentUserEmail="newuser@planit.app"
+        initialTrips={[]}
+      />
+    )
 
     // Then I see an empty state with a "Create trip" button
-    await waitFor(() => {
-      expect(screen.getByTestId('no-trips-message')).toBeDefined()
-      expect(screen.getByText('No trips found')).toBeDefined()
+    expect(screen.getByTestId('no-trips-message')).toBeDefined()
+    expect(screen.getByText('No trips found')).toBeDefined()
 
-      const createBtn = screen.getByRole('button', { name: /create trip/i })
-      expect(createBtn).toBeDefined()
-      expect(createBtn.getAttribute('href')).toBe('/trips/new')
-    })
+    const createBtn = screen.getByRole('button', { name: /create trip/i })
+    expect(createBtn).toBeDefined()
+    expect(createBtn.getAttribute('href')).toBe('/trips/new')
   })
 })

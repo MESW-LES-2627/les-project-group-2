@@ -6,9 +6,9 @@
  * @brief Simplified full-screen Carto Leaflet map with search bar, user profile badge, in-place pin voting, pin editing/deletion, confirmed spots, and sign out.
  */
 
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
-import { Compass, LogOut, MapPin, CheckCircle2, CalendarDays } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import { logout } from '@/app/entry/actions/auth'
 import { SearchBar } from './SearchBar'
 import { TripsCard } from './TripsCard'
@@ -63,13 +63,7 @@ interface TripMapContainerProps {
 }
 
 interface MapHeaderProps {
-  isTripsCardOpen: boolean
-  onToggleTripsCard: () => void
-  isConfirmedSpotsOpen: boolean
-  onToggleConfirmedSpots: () => void
-  confirmedCount: number
-  isItineraryOpen: boolean
-  onToggleItinerary: () => void
+  tripsPanel: ReactNode
   onSelectPlace: (place: PlaceSearchResult) => void
   displayName?: string
   avatarUrl?: string | null
@@ -79,13 +73,7 @@ interface MapHeaderProps {
 }
 
 function MapHeader({
-  isTripsCardOpen,
-  onToggleTripsCard,
-  isConfirmedSpotsOpen,
-  onToggleConfirmedSpots,
-  confirmedCount,
-  isItineraryOpen,
-  onToggleItinerary,
+  tripsPanel,
   onSelectPlace,
   displayName,
   avatarUrl,
@@ -94,76 +82,22 @@ function MapHeader({
   showNotifications,
 }: MapHeaderProps) {
   return (
-    <header className="absolute top-0 inset-x-0 z-[800] p-4 pointer-events-none flex items-center justify-between gap-3">
-      {/* Left: App Logo Badge */}
-      <div className="shrink-0 pointer-events-auto flex items-center gap-2">
-        <div className="flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-slate-900/85 border border-white/10 text-white text-xs font-semibold shadow-lg backdrop-blur-md">
-          <MapPin className="h-4 w-4 text-blue-400" />
-          <span className="hidden sm:inline">PlanIt</span>
-        </div>
-
-        {/* Button to open member trips card */}
-        <button
-          type="button"
-          data-testid="toggle-trips-card-button"
-          onClick={onToggleTripsCard}
-          aria-expanded={isTripsCardOpen}
-          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border text-white text-xs font-semibold shadow-lg backdrop-blur-md transition-colors ${
-            isTripsCardOpen
-              ? 'bg-slate-800 border-white/30 text-sky-300'
-              : 'bg-slate-900/85 hover:bg-slate-800 border-white/10'
-          }`}
-          title="My Trips"
-        >
-          <Compass className="h-3.5 w-3.5 text-blue-400" />
-          <span>Trips</span>
-        </button>
-
-        {/* Button to open confirmed spots list */}
-        <button
-          type="button"
-          data-testid="toggle-confirmed-spots-button"
-          onClick={onToggleConfirmedSpots}
-          aria-expanded={isConfirmedSpotsOpen}
-          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border text-xs font-semibold shadow-lg backdrop-blur-md transition-colors ${
-            isConfirmedSpotsOpen
-              ? 'bg-amber-500 border-amber-300 text-white'
-              : 'bg-slate-900/85 hover:bg-slate-800 border-white/10 text-amber-300'
-          }`}
-          title="Confirmed Spots"
-        >
-          <CheckCircle2 className="h-3.5 w-3.5 text-amber-400" />
-          <span>Confirmed ({confirmedCount})</span>
-        </button>
-
-        {/* Button to open trip itinerary modal */}
-        <button
-          type="button"
-          data-testid="toggle-itinerary-button"
-          onClick={onToggleItinerary}
-          aria-expanded={isItineraryOpen}
-          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-2xl border text-xs font-semibold shadow-lg backdrop-blur-md transition-colors ${
-            isItineraryOpen
-              ? 'bg-blue-600 border-blue-400 text-white'
-              : 'bg-slate-900/85 hover:bg-slate-800 border-white/10 text-blue-300'
-          }`}
-          title="Trip Itineraries"
-        >
-          <CalendarDays className="h-3.5 w-3.5 text-blue-400" />
-          <span>Itineraries</span>
-        </button>
+    <header className="pointer-events-none absolute inset-x-0 top-0 z-[800] flex flex-wrap items-start gap-3 p-4 lg:flex-nowrap">
+      {/* Top-left trips panel: below the search row on mobile, top-left on desktop */}
+      <div className="pointer-events-auto order-2 w-full lg:order-1 lg:w-auto lg:shrink-0">
+        {tripsPanel}
       </div>
 
-      {/* Center: Simple Search Bar */}
-      <div className="pointer-events-auto flex-1 max-w-md mx-auto">
+      {/* Search bar: shares the first row with the controls on mobile, centered on desktop */}
+      <div className="pointer-events-auto order-1 min-w-0 flex-1 lg:order-2 lg:mx-auto lg:max-w-lg">
         <SearchBar
           onSelectPlace={onSelectPlace}
           placeholder="Search places across the map..."
         />
       </div>
 
-      {/* Right: User Profile Button & Sign Out */}
-      <div className="shrink-0 pointer-events-auto flex items-center gap-2">
+      {/* Right: User Profile Button, Notifications & Sign Out */}
+      <div className="pointer-events-auto order-1 flex shrink-0 items-center gap-2 lg:order-3">
         {showNotifications && <NotificationBell variant="dark" />}
         {displayName && (
           <button
@@ -321,7 +255,6 @@ export function TripMapContainer(props: TripMapContainerProps) {
   )
   const [activeItineraryDayId, setActiveItineraryDayId] = useState<string | null>(null)
   const [selectedCategories, setSelectedCategories] = useState<PinCategory[]>([])
-  const [isTripsCardOpen, setIsTripsCardOpen] = useState(false)
   const [isConfirmedSpotsOpen, setIsConfirmedSpotsOpen] = useState(false)
   const [isItineraryOpen, setIsItineraryOpen] = useState(false)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
@@ -340,6 +273,24 @@ export function TripMapContainer(props: TripMapContainerProps) {
     currentUserAvatar
   )
   const confirmedPins = pins.filter((p) => Boolean(p.isConfirmed))
+  const displayTrips = useMemo<UserMemberTrip[]>(() => {
+    if (initialTrips !== undefined) return initialTrips
+    if (tripId === 'default' && initialPins.length === 0 && initialItineraryDays.length === 0) {
+      return []
+    }
+    return [
+      {
+        id: tripId,
+        name: 'Current trip',
+        destination: null,
+        description: null,
+        state: null,
+        created_at: null,
+        organizer_id: isOrganizer ? currentUserId ?? null : null,
+        trip_dates: [],
+      },
+    ]
+  }, [currentUserId, initialItineraryDays.length, initialPins.length, initialTrips, isOrganizer, tripId])
   const visibleMapPins = useMemo(
     () =>
       pins.filter((pin) => {
@@ -815,15 +766,17 @@ export function TripMapContainer(props: TripMapContainerProps) {
 
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-slate-950">
-      {/* Top Floating Header with Search Bar and Actions */}
+      {/* Top Floating Header with Trips Panel, Search Bar and Actions */}
       <MapHeader
-        isTripsCardOpen={isTripsCardOpen}
-        onToggleTripsCard={() => setIsTripsCardOpen((prev) => !prev)}
-        isConfirmedSpotsOpen={isConfirmedSpotsOpen}
-        onToggleConfirmedSpots={() => setIsConfirmedSpotsOpen((prev) => !prev)}
-        confirmedCount={confirmedPins.length}
-        isItineraryOpen={isItineraryOpen}
-        onToggleItinerary={() => setIsItineraryOpen((prev) => !prev)}
+        tripsPanel={
+          <TripsCard
+            trips={displayTrips}
+            activeTripId={tripId}
+            confirmedCounts={{ [tripId]: confirmedPins.length }}
+            onOpenConfirmedSpots={() => setIsConfirmedSpotsOpen((prev) => !prev)}
+            onOpenItinerary={() => setIsItineraryOpen((prev) => !prev)}
+          />
+        }
         onSelectPlace={handleSelectPlace}
         displayName={displayName}
         avatarUrl={avatarUrl}
@@ -835,13 +788,6 @@ export function TripMapContainer(props: TripMapContainerProps) {
       <PersistenceAlert
         error={persistenceError}
         onDismiss={() => setPersistenceError(null)}
-      />
-
-      {/* Floating Member Trips Card */}
-      <TripsCard
-        isOpen={isTripsCardOpen}
-        onClose={() => setIsTripsCardOpen(false)}
-        initialTrips={initialTrips}
       />
 
       {/* Confirmed Spots Card Drawer */}

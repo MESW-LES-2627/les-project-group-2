@@ -5,6 +5,7 @@ import { createClient } from '@/utils/supabase/server'
 import { TripMapContainer } from '@/components/map/TripMapContainer'
 import { getUserMemberTrips } from '@/app/trips/actions/get-member-trips'
 import { getTripPins } from '@/app/trips/actions/get-trip-pins'
+import { getTripItineraryDays } from '@/app/trips/actions/itinerary'
 
 /**
  * @file app/dashboard/page.tsx
@@ -66,6 +67,9 @@ async function Content() {
     memberTrips.find((trip) => trip.organizer_id === user.id) ?? memberTrips[0]
   const isOrganizer = Boolean(activeTrip && activeTrip.organizer_id === user.id)
   const initialPins = activeTrip ? await getTripPins(activeTrip.id) : []
+  const initialItineraryDays = activeTrip
+    ? await getTripItineraryDays(activeTrip.id)
+    : []
   const cartoApiKey = process.env.NEXT_PUBLIC_CARTO_API_KEY || process.env.CARTO_API_KEY
 
   return (
@@ -73,12 +77,14 @@ async function Content() {
       <TripMapContainer
         key={user.id}
         tripId={activeTrip?.id}
+        currentUserId={user.id}
         currentUserEmail={user.email}
         currentUsername={username}
         currentUserAvatar={avatarUrl}
         cartoApiKey={cartoApiKey}
         initialTrips={memberTrips}
         initialPins={initialPins}
+        initialItineraryDays={initialItineraryDays}
         isOrganizer={isOrganizer}
         showNotifications
       />
