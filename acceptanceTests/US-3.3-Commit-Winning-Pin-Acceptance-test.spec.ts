@@ -31,7 +31,7 @@ test.describe('US-3.3: Commit Winning Pin to Itinerary', () => {
 
     await expect(page.getByTestId('toggle-confirmed-spots-button')).toContainText('Confirmed (1)')
     await expect(page.getByTestId('pin-confirmed-badge')).toBeVisible()
-    await expect(page.getByTestId('voting-closed-badge')).toBeVisible()
+    await expect(page.getByTestId('voting-closed-badge')).toHaveCount(0)
     await expect(page.getByTitle('★ Belém Tower (Confirmed)')).toBeVisible()
 
     await page.getByTestId('close-pin-card').click()

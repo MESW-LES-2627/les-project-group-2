@@ -133,7 +133,7 @@ describe('PinVoteCard Component', () => {
     )
 
     expect(screen.getByTestId('pin-confirmed-badge')).toBeDefined()
-    expect(screen.getByTestId('voting-closed-badge').textContent).toBe('Voting closed')
+    expect(screen.queryByTestId('voting-closed-badge')).toBeNull()
     expect(screen.queryByTestId('vote-pin-button')).toBeNull()
   })
 

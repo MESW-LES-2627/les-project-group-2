@@ -36,6 +36,7 @@ interface ModalHeaderProps {
   title: ReactNode
   description?: ReactNode
   icon?: ReactNode
+  iconBordered?: boolean
   badge?: ReactNode
   actions?: ReactNode
   onClose: () => void
@@ -84,6 +85,7 @@ export function ModalHeader({
   title,
   description,
   icon,
+  iconBordered = true,
   badge,
   actions,
   onClose,
@@ -94,7 +96,11 @@ export function ModalHeader({
     <div className="modal-header flex shrink-0 items-center justify-between gap-4 border-b border-white/10 px-5 py-4">
       <div className="flex min-w-0 items-center gap-3">
         {icon && (
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-slate-300">
+          <div
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+              iconBordered ? 'border border-white/10 bg-white/[0.03] text-slate-300' : ''
+            }`}
+          >
             {icon}
           </div>
         )}

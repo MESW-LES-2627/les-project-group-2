@@ -6,7 +6,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react'
-import { MessageSquare, Trash2 } from 'lucide-react'
+import { MessageSquare, Send, Trash2 } from 'lucide-react'
 import type { PinComment } from '@/types/map'
 import { MAX_COMMENT_LENGTH, formatCommentDate } from '@/utils/pin-comments'
 
@@ -79,7 +79,7 @@ export function PinComments({ comments, currentUserId, onAdd, onDelete }: PinCom
               No comments yet. Start the discussion.
             </p>
           ) : (
-            <ul ref={listRef} className="max-h-40 space-y-2 overflow-y-auto pr-1">
+            <ul ref={listRef} className="trips-panel-scroll max-h-40 space-y-2 overflow-y-auto pr-1">
               {comments.map((comment) => (
                 <li
                   key={comment.id}
@@ -123,24 +123,26 @@ export function PinComments({ comments, currentUserId, onAdd, onDelete }: PinCom
             </p>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-2.5 flex items-end gap-2">
+          <form onSubmit={handleSubmit} className="mt-2.5 flex items-end gap-2 pr-1">
             <textarea
               data-testid="pin-comment-input"
               aria-label="Write a comment"
               value={draft}
               maxLength={MAX_COMMENT_LENGTH}
               onChange={(e) => setDraft(e.target.value)}
-              rows={2}
+              rows={3}
               placeholder="Write a comment..."
-              className="min-w-0 flex-1 resize-none rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
+              className="trips-panel-scroll min-h-[72px] min-w-0 flex-1 resize-none rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
             />
             <button
               type="submit"
               data-testid="send-pin-comment"
               disabled={isSending}
-              className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-sky-500 disabled:opacity-60"
+              aria-label="Send comment"
+              title="Send comment"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-slate-300 transition-colors hover:bg-white/[0.08] hover:text-white disabled:opacity-60"
             >
-              Send
+              <Send className="h-4 w-4" />
             </button>
           </form>
         </div>
