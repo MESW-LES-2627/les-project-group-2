@@ -34,10 +34,19 @@ test.describe('US-3.3: Commit Winning Pin to Itinerary', () => {
     await expect(page.getByTestId('voting-closed-badge')).toBeVisible()
     await expect(page.getByTitle('★ Belém Tower (Confirmed)')).toBeVisible()
 
+    await page.getByTestId('close-pin-card').click()
+    await expect(page.getByTestId('pin-vote-card')).toHaveCount(0)
+
     await page.getByTestId('toggle-confirmed-spots-button').click()
     await expect(page.getByTestId('confirmed-spots-card')).toBeVisible()
     await expect(page.getByTestId('confirmed-spot-item-pin-303')).toBeVisible()
     await expect(page.getByTestId('confirmed-spot-name-pin-303')).toHaveText('Belém Tower')
+
+    await page.getByTestId('confirmed-spot-name-pin-303').click()
+    await expect(page.getByTestId('confirmed-spots-card')).toHaveCount(0)
+    await expect(page.getByTestId('pin-vote-card')).toBeVisible()
+    await expect(page.getByTestId('pin-name')).toHaveText('Belém Tower')
+    await expect(page.getByTestId('pin-confirmed-badge')).toBeVisible()
   })
 
   test('Given a pin is confirmed, when I revert it, then it becomes proposed again', async ({

@@ -535,9 +535,10 @@ export function TripMapContainer(props: TripMapContainerProps) {
   )
 
   /**
-   * @brief Selects a confirmed pin from the confirmed list, flying to it on the map.
+   * @brief Selects a confirmed pin from the confirmed list, closing the list and opening the spot modal.
    */
   const handleSelectConfirmedPin = useCallback((pin: Pin) => {
+    setIsConfirmedSpotsOpen(false)
     setSelectedPin(pin)
     setFlyToTarget({ lat: pin.lat, lng: pin.lng, zoom: 15 })
   }, [])
@@ -815,23 +816,21 @@ export function TripMapContainer(props: TripMapContainerProps) {
         onPinClick={handlePinClick}
       />
 
-      {/* In-Place Pin Details, Voting, Edit, Delete, and Confirmation Card */}
-      {selectedPin && (
-        <PinVoteCard
-          pin={selectedPin}
-          currentUserEmail={currentUserEmail}
-          currentUserId={currentUserId}
-          isOrganizer={isOrganizer}
-          expenses={getEventExpenses(initialExpenses, selectedPin.id)}
-          onVoteChange={handleVoteChange}
-          onConfirmToggle={handleConfirmToggle}
-          onEdit={(pin) => setEditingPin(pin)}
-          onDelete={handleDeletePin}
-          onAddComment={handleAddComment}
-          onDeleteComment={handleDeleteComment}
-          onClose={() => setSelectedPin(null)}
-        />
-      )}
+      {/* Spot Details, Voting, Edit, Delete, and Confirmation Modal */}
+      <PinVoteCard
+        pin={selectedPin}
+        currentUserEmail={currentUserEmail}
+        currentUserId={currentUserId}
+        isOrganizer={isOrganizer}
+        expenses={selectedPin ? getEventExpenses(initialExpenses, selectedPin.id) : []}
+        onVoteChange={handleVoteChange}
+        onConfirmToggle={handleConfirmToggle}
+        onEdit={(pin) => setEditingPin(pin)}
+        onDelete={handleDeletePin}
+        onAddComment={handleAddComment}
+        onDeleteComment={handleDeleteComment}
+        onClose={() => setSelectedPin(null)}
+      />
 
       {/* Legend and category filter controls */}
       <CategoryLegend

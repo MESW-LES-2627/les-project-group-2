@@ -60,13 +60,13 @@ export function PinComments({ comments, currentUserId, onAdd, onDelete }: PinCom
   }
 
   return (
-    <div className="mt-3.5 pt-3 border-t border-slate-100">
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
       <button
         type="button"
         data-testid="toggle-pin-comments"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((open) => !open)}
-        className="flex w-full items-center gap-1.5 text-xs font-semibold text-slate-700 hover:text-slate-900"
+        className="flex w-full items-center gap-1.5 text-xs font-semibold text-slate-200 transition-colors hover:text-white"
       >
         <MessageSquare className="h-3.5 w-3.5" />
         <span>Comments ({comments.length})</span>
@@ -75,7 +75,7 @@ export function PinComments({ comments, currentUserId, onAdd, onDelete }: PinCom
       {isOpen && (
         <div data-testid="pin-comments" className="mt-2.5">
           {comments.length === 0 ? (
-            <p data-testid="pin-comments-empty" className="text-[11px] text-slate-500">
+            <p data-testid="pin-comments-empty" className="text-[11px] text-slate-400">
               No comments yet. Start the discussion.
             </p>
           ) : (
@@ -84,13 +84,13 @@ export function PinComments({ comments, currentUserId, onAdd, onDelete }: PinCom
                 <li
                   key={comment.id}
                   data-testid={`pin-comment-${comment.id}`}
-                  className="rounded-lg bg-slate-50 px-2.5 py-1.5"
+                  className="rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-[11px] font-semibold text-slate-700">
+                    <p className="truncate text-[11px] font-semibold text-slate-200">
                       <span data-testid="pin-comment-author">{comment.authorName}</span>
-                      <span className="font-normal text-slate-400"> · </span>
-                      <span data-testid="pin-comment-date" className="font-normal text-slate-500">
+                      <span className="font-normal text-slate-500"> · </span>
+                      <span data-testid="pin-comment-date" className="font-normal text-slate-400">
                         {formatCommentDate(comment.createdAt)}
                       </span>
                     </p>
@@ -100,7 +100,7 @@ export function PinComments({ comments, currentUserId, onAdd, onDelete }: PinCom
                         data-testid={`delete-pin-comment-${comment.id}`}
                         aria-label="Delete comment"
                         onClick={() => handleDelete(comment.id)}
-                        className="rounded p-0.5 text-rose-500 hover:bg-rose-50"
+                        className="rounded p-0.5 text-rose-300 transition-colors hover:bg-rose-500/10"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>
@@ -108,7 +108,7 @@ export function PinComments({ comments, currentUserId, onAdd, onDelete }: PinCom
                   </div>
                   <p
                     data-testid="pin-comment-body"
-                    className="mt-0.5 whitespace-pre-wrap break-words text-xs text-slate-700"
+                    className="mt-0.5 whitespace-pre-wrap break-words text-xs text-slate-300"
                   >
                     {comment.body}
                   </p>
@@ -118,7 +118,7 @@ export function PinComments({ comments, currentUserId, onAdd, onDelete }: PinCom
           )}
 
           {error && (
-            <p role="alert" data-testid="pin-comment-error" className="mt-2 text-[11px] text-rose-600">
+            <p role="alert" data-testid="pin-comment-error" className="mt-2 text-[11px] text-rose-300">
               {error}
             </p>
           )}
@@ -132,13 +132,13 @@ export function PinComments({ comments, currentUserId, onAdd, onDelete }: PinCom
               onChange={(e) => setDraft(e.target.value)}
               rows={2}
               placeholder="Write a comment..."
-              className="min-w-0 flex-1 resize-none rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none"
+              className="min-w-0 flex-1 resize-none rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-400/60 focus:outline-none"
             />
             <button
               type="submit"
               data-testid="send-pin-comment"
               disabled={isSending}
-              className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
+              className="rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-sky-500 disabled:opacity-60"
             >
               Send
             </button>
