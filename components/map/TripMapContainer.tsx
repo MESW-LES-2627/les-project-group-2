@@ -3,13 +3,11 @@
 
 /**
  * @file components/map/TripMapContainer.tsx
- * @brief Simplified full-screen Carto Leaflet map with search bar, user profile badge, in-place pin voting, pin editing/deletion, confirmed spots, and sign out.
+ * @brief Simplified full-screen Carto Leaflet map with search bar, user profile badge, in-place pin voting, pin editing/deletion, and confirmed spots.
  */
 
 import { useState, useCallback, useMemo, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
-import { LogOut } from 'lucide-react'
-import { logout } from '@/app/entry/actions/auth'
 import { SearchBar } from './SearchBar'
 import { TripsCard } from './TripsCard'
 import { ConfirmedSpotsCard } from './ConfirmedSpotsCard'
@@ -96,7 +94,7 @@ function MapHeader({
         />
       </div>
 
-      {/* Right: User Profile Button, Notifications & Sign Out */}
+      {/* Right: User Profile Button & Notifications */}
       <div className="pointer-events-auto order-1 flex shrink-0 items-center gap-2 lg:order-3">
         {showNotifications && <NotificationBell variant="dark" />}
         {displayName && (
@@ -122,16 +120,6 @@ function MapHeader({
             </span>
           </button>
         )}
-        <form action={async () => { await logout() }}>
-          <button
-            type="submit"
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-slate-900/85 hover:bg-slate-800 text-white text-xs font-semibold border border-white/10 shadow-lg backdrop-blur-md transition-colors"
-            title="Sign out"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Sign out</span>
-          </button>
-        </form>
       </div>
     </header>
   )

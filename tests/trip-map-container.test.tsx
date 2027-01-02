@@ -121,6 +121,9 @@ describe('TripMapContainer Unit Tests', () => {
 
     expect(screen.getByText('PlanIt')).toBeDefined()
     expect(screen.getByText('traveler@planit.app')).toBeDefined()
+    expect(screen.queryByTitle('Sign out')).toBeNull()
+
+    fireEvent.click(screen.getByTitle('traveler@planit.app'))
     expect(screen.getByTitle('Sign out')).toBeDefined()
 
     await waitFor(() => {

@@ -70,7 +70,7 @@ describe('US-3.1 Acceptance Tests: Interactive Map and Pin Dropping', () => {
   })
 
   describe('Scenario: Authenticated user interacts with map workspace', () => {
-    it('shows brand badge, user email, search bar, and sign out control', async () => {
+    it('shows brand badge, user email, search bar, and sign out control in the profile modal', async () => {
       render(
         <TripMapContainer
           currentUserEmail="traveler@planit.app"
@@ -80,6 +80,9 @@ describe('US-3.1 Acceptance Tests: Interactive Map and Pin Dropping', () => {
 
       expect(screen.getByText('PlanIt')).toBeDefined()
       expect(screen.getByText('traveler@planit.app')).toBeDefined()
+      expect(screen.queryByTitle('Sign out')).toBeNull()
+
+      fireEvent.click(screen.getByTitle('traveler@planit.app'))
       expect(screen.getByTitle('Sign out')).toBeDefined()
 
       await waitFor(() => {

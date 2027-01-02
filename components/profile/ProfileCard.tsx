@@ -7,8 +7,9 @@
  */
 
 import React, { useState, useRef } from 'react'
-import { User, Camera } from 'lucide-react'
+import { User, Camera, LogOut, Trash2, Edit2, Save } from 'lucide-react'
 import { updateProfile, softDeleteAccount } from '@/app/profile/actions'
+import { logout } from '@/app/entry/actions/auth'
 import {
   Modal,
   ModalContent,
@@ -42,7 +43,7 @@ function ProfileAvatar({
 }: ProfileAvatarProps) {
   if (isEditing) {
     return (
-      <div className="relative mt-2">
+      <div className="relative shrink-0">
         <div
           role="button"
           tabIndex={0}
@@ -81,7 +82,7 @@ function ProfileAvatar({
 
   const altText = name || 'Profile picture'
   return (
-    <div className="relative mt-2">
+    <div className="relative shrink-0">
       <div className="relative h-28 w-28 overflow-hidden rounded-full border-2 border-white/20 bg-slate-700/50 shadow-xl">
         <img
           src={avatarSrc}
@@ -100,6 +101,7 @@ interface ProfileNameSectionProps {
   isEditing: boolean
   name: string
   nameError: string | null
+  serverError: string | null
   currentUserEmail?: string
   onNameChange: (e: React.ChangeEvent<HTMLInputElement>) => void
 }
@@ -108,41 +110,45 @@ function ProfileNameSection({
   isEditing,
   name,
   nameError,
+  serverError,
   currentUserEmail,
   onNameChange,
 }: ProfileNameSectionProps) {
   if (isEditing) {
     const borderClass = nameError
       ? 'border-red-500 focus:border-red-400'
-      : 'border-white/20 focus:border-white/40'
+      : 'border-white/10 focus:border-sky-400/60'
 
     return (
-      <div className="mt-4 w-full">
+      <div className="min-w-0 flex-1">
         {nameError && (
           <p className="mb-1 text-xs font-semibold text-red-400">
             {nameError}
           </p>
         )}
-        <div className="relative">
-          <User className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={name}
-            onChange={onNameChange}
-            placeholder="Enter your name"
-            className={`w-full rounded-lg border bg-white/[0.03] py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-slate-500 outline-none transition ${borderClass}`}
-          />
-        </div>
+        <input
+          type="text"
+          value={name}
+          onChange={onNameChange}
+          placeholder="Enter your name"
+          className={`w-full rounded-lg border bg-white/[0.03] px-3 py-2 text-sm text-white placeholder:text-slate-500 outline-none transition ${borderClass}`}
+        />
+        {serverError && (
+          <p className="mt-2 text-xs text-red-400">{serverError}</p>
+        )}
       </div>
     )
   }
 
   const displayName = name || 'No name'
   return (
-    <div className="mt-4 w-full">
-      <h3 className="text-xl font-bold text-white">{displayName}</h3>
+    <div className="min-w-0 flex-1">
+      <h3 className="break-words text-xl font-bold text-white">{displayName}</h3>
       {currentUserEmail && (
-        <p className="mt-1 text-xs text-slate-400">{currentUserEmail}</p>
+        <p className="mt-1 break-all text-xs text-slate-400">{currentUserEmail}</p>
+      )}
+      {serverError && (
+        <p className="mt-2 text-xs text-red-400">{serverError}</p>
       )}
     </div>
   )
@@ -173,9 +179,10 @@ function ProfileActions({
         type="button"
         onClick={onSave}
         disabled={!canSave}
-        className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-sky-500 disabled:opacity-50"
+        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sky-400/30 bg-sky-500/15 px-3 text-xs font-semibold text-sky-200 transition-colors hover:bg-sky-500/25 hover:text-white disabled:opacity-50"
       >
-        {isSaving ? 'Saving...' : 'Save'}
+        <Save className="h-3.5 w-3.5" />
+        <span>{isSaving ? 'Saving...' : 'Save'}</span>
       </button>
     )
   }
@@ -186,17 +193,30 @@ function ProfileActions({
         type="button"
         onClick={onDelete}
         disabled={isDeleting}
-        className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-300 transition-colors hover:bg-red-500/20 disabled:opacity-50"
+        className="mr-auto inline-flex items-center gap-1.5 rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/20 disabled:opacity-50"
       >
-        {isDeleting ? 'Deleting' : 'Delete account'}
+        <Trash2 className="h-3.5 w-3.5" />
+        <span>{isDeleting ? 'Deleting' : 'Delete account'}</span>
       </button>
       <button
         type="button"
         onClick={onStartEditing}
-        className="rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+        title="Edit"
+        aria-label="Edit"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
       >
-        Edit
+        <Edit2 className="h-4 w-4" />
       </button>
+      <form action={async () => { await logout() }}>
+        <button
+          type="submit"
+          title="Sign out"
+          aria-label="Sign out"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+        >
+          <LogOut className="h-4 w-4" />
+        </button>
+      </form>
     </>
   )
 }
@@ -324,31 +344,23 @@ function ProfileModalBody({
         closeLabel="Close profile"
       />
 
-      <ModalContent className="flex flex-col items-center overflow-y-auto px-5 py-5 text-center">
-        <div className="flex w-full flex-col items-center rounded-xl border border-white/10 bg-white/[0.03] px-5 py-6">
-          {/* Profile Picture Large in the Center */}
-          <ProfileAvatar
-            isEditing={isEditing}
-            avatarSrc={currentAvatarSrc}
-            name={name}
-            fileInputRef={fileInputRef}
-            onFileChange={handleFileChange}
-          />
+      <ModalContent className="flex items-center gap-5 overflow-y-auto px-5 py-5 text-left">
+        <ProfileAvatar
+          isEditing={isEditing}
+          avatarSrc={currentAvatarSrc}
+          name={name}
+          fileInputRef={fileInputRef}
+          onFileChange={handleFileChange}
+        />
 
-          {/* Name area */}
-          <ProfileNameSection
-            isEditing={isEditing}
-            name={name}
-            nameError={nameError}
-            currentUserEmail={currentUserEmail}
-            onNameChange={handleNameChange}
-          />
-        </div>
-
-        {/* Feedback message */}
-        {serverError && (
-          <p className="mt-3 text-xs text-red-400">{serverError}</p>
-        )}
+        <ProfileNameSection
+          isEditing={isEditing}
+          name={name}
+          nameError={nameError}
+          serverError={serverError}
+          currentUserEmail={currentUserEmail}
+          onNameChange={handleNameChange}
+        />
       </ModalContent>
 
       <ModalFooter>
