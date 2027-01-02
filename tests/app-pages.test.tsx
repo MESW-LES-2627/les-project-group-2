@@ -7,7 +7,7 @@ import MapPage from '@/app/map/page'
 import * as navigation from 'next/navigation'
 
 vi.mock('next/font/google', () => ({
-  Geist: () => ({ variable: '--font-geist-sans' }),
+  Google_Sans_Flex: () => ({ variable: '--font-google-sans-flex' }),
   Geist_Mono: () => ({ variable: '--font-geist-mono' }),
 }))
 
