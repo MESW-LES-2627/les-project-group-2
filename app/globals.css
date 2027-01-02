@@ -42,24 +42,32 @@ body {
 }
 
 /* Subtle scrollbar for the floating trips panel */
-.trips-panel-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+@supports selector(::-webkit-scrollbar) {
+  .trips-panel-scroll::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .trips-panel-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .trips-panel-scroll::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: rgba(148, 163, 184, 0.35);
+  }
+
+  .trips-panel-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.55);
+  }
+
+  .trips-panel-scroll::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
 
-.trips-panel-scroll::-webkit-scrollbar {
-  width: 6px;
-}
-
-.trips-panel-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.trips-panel-scroll::-webkit-scrollbar-thumb {
-  border-radius: 9999px;
-  background: rgba(148, 163, 184, 0.3);
-}
-
-.trips-panel-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.5);
+@supports not selector(::-webkit-scrollbar) {
+  .trips-panel-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  }
 }
