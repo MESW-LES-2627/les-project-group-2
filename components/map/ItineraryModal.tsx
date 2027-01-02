@@ -706,14 +706,6 @@ function ItineraryModalBody({
         <span className="mr-auto text-xs text-slate-400">
           {confirmedPins.length} confirmed {confirmedPins.length === 1 ? 'spot' : 'spots'}
         </span>
-        <button
-          type="button"
-          data-testid="close-itinerary-footer-button"
-          onClick={onClose}
-          className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
-        >
-          Close
-        </button>
       </ModalFooter>
     </>
   )

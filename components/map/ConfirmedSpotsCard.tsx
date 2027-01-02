@@ -13,7 +13,7 @@ import {
   getCategoryIcon,
 } from '@/types/map'
 import { CheckCircle2, MapPin, RotateCcw } from 'lucide-react'
-import { Modal, ModalContent, ModalFooter, ModalHeader } from '@/components/ui/Modal'
+import { Modal, ModalContent, ModalHeader } from '@/components/ui/Modal'
 
 interface ConfirmedSpotsCardProps {
   isOpen: boolean
@@ -149,17 +149,6 @@ export function ConfirmedSpotsCard({
           })
         )}
       </ModalContent>
-
-      <ModalFooter>
-        <button
-          type="button"
-          data-testid="close-confirmed-spots-footer-button"
-          onClick={onClose}
-          className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/[0.06] hover:text-white"
-        >
-          Close
-        </button>
-      </ModalFooter>
     </Modal>
   )
 }

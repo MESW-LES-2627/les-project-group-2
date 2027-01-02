@@ -106,6 +106,21 @@ describe('Modal', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('allows omitting the footer when there is no footer-specific content', () => {
+    const onClose = vi.fn()
+    const { container } = render(
+      <Modal isOpen onClose={onClose} ariaLabel="Footerless modal" testId="footerless-modal">
+        <ModalHeader title="Footerless modal" onClose={onClose} closeLabel="Close footerless modal" />
+        <ModalContent>
+          <p>Only header and content</p>
+        </ModalContent>
+      </Modal>
+    )
+
+    expect(screen.getByText('Only header and content')).toBeTruthy()
+    expect(container.querySelector('.modal-footer')).toBeNull()
+  })
+
   it('plays enter and exit animations while preserving closing content until unmount', async () => {
     const onClose = vi.fn()
     const { rerender } = render(

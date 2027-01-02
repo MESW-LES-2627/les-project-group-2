@@ -141,7 +141,7 @@ export function ModalContent({ children, className }: ModalSectionProps) {
 }
 
 /**
- * @brief Modal action footer separated by the same subtle border as the header.
+ * @brief Optional modal footer for useful summary information or actions not duplicated in the header.
  */
 export function ModalFooter({ children, className }: ModalSectionProps) {
   return (
