@@ -102,7 +102,7 @@ function MapHeader({
             type="button"
             onClick={onToggleProfile}
             aria-expanded={isProfileOpen}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-900/85 hover:bg-slate-800 text-white text-xs font-semibold border border-white/10 shadow-lg backdrop-blur-md transition-colors"
+            className="flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-slate-900/95 px-2.5 text-xs font-semibold text-white shadow-2xl backdrop-blur-md transition-colors hover:bg-slate-800"
             title={displayName}
           >
             <span className="relative flex h-6 w-6 shrink-0 overflow-hidden rounded-full border border-white/20 bg-slate-800">

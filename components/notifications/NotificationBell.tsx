@@ -13,6 +13,31 @@ interface NotificationBellProps {
   variant?: 'dark' | 'light'
 }
 
+const NOTIFICATION_STYLES = {
+  dark: {
+    button: 'border-white/10 bg-slate-900/95 text-white shadow-2xl hover:bg-slate-800',
+    panel: 'border-white/10 bg-slate-900/95 text-white shadow-2xl backdrop-blur-md',
+    divider: 'border-white/10',
+    error: 'text-rose-400',
+    muted: 'text-slate-400',
+    itemHover: 'hover:bg-white/[0.06]',
+    unread: 'bg-white/[0.06] font-medium text-white',
+    read: 'text-slate-300',
+    loadOlder: 'text-sky-300 hover:bg-white/[0.06]',
+  },
+  light: {
+    button: 'border-gray-200 bg-white text-gray-700 shadow-lg hover:bg-gray-50',
+    panel: 'border-gray-200 bg-white text-gray-900 shadow-xl',
+    divider: 'border-gray-100',
+    error: 'text-red-700',
+    muted: 'text-gray-500',
+    itemHover: 'hover:bg-blue-50',
+    unread: 'bg-blue-50/60 font-medium text-gray-900',
+    read: 'text-gray-600',
+    loadOlder: 'text-blue-700 hover:bg-blue-50',
+  },
+} as const
+
 export function NotificationBell({ variant = 'light' }: NotificationBellProps) {
   const router = useRouter()
   const [notifications, setNotifications] = useState<TripNotification[]>([])
@@ -120,10 +145,7 @@ export function NotificationBell({ variant = 'light' }: NotificationBellProps) {
     }
   }
 
-  const buttonClass =
-    variant === 'dark'
-      ? 'border-white/10 bg-slate-900/85 text-white hover:bg-slate-800'
-      : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'
+  const styles = NOTIFICATION_STYLES[variant]
 
   return (
     <div className="relative pointer-events-auto">
@@ -132,7 +154,7 @@ export function NotificationBell({ variant = 'light' }: NotificationBellProps) {
         aria-label={`Notifications, ${unreadCount} unread`}
         aria-expanded={isOpen}
         onClick={() => setIsOpen((open) => !open)}
-        className={`relative flex h-10 w-10 items-center justify-center rounded-xl border shadow-lg backdrop-blur-md transition-colors ${buttonClass}`}
+        className={`relative flex h-10 w-10 items-center justify-center rounded-xl border backdrop-blur-md transition-colors ${styles.button}`}
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
         {unreadCount > 0 && (
@@ -148,36 +170,36 @@ export function NotificationBell({ variant = 'light' }: NotificationBellProps) {
       {isOpen && (
         <section
           aria-label="Notifications"
-          className="absolute right-0 top-12 z-[1000] w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-gray-200 bg-white text-gray-900 shadow-xl"
+          className={`absolute right-0 top-12 z-[1000] w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border ${styles.panel}`}
         >
-          <h2 className="border-b border-gray-100 px-4 py-3 text-sm font-semibold">
+          <h2 className={`border-b px-4 py-3 text-sm font-semibold ${styles.divider}`}>
             Notifications
           </h2>
           {error && (
-            <p role="alert" className="px-4 py-3 text-sm text-red-700">
+            <p role="alert" className={`px-4 py-3 text-sm ${styles.error}`}>
               {error}
             </p>
           )}
           {notifications.length === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-gray-500">
+            <p className={`px-4 py-6 text-center text-sm ${styles.muted}`}>
               You have no notifications.
             </p>
           ) : (
-            <ul className="max-h-96 overflow-y-auto">
+            <ul className="trips-panel-scroll max-h-96 overflow-y-auto">
               {notifications.map((notification) => (
                 <li key={notification.id}>
                   <button
                     type="button"
                     disabled={pendingId !== null}
                     onClick={() => void handleNotificationClick(notification)}
-                    className={`w-full border-b border-gray-100 px-4 py-3 text-left text-sm transition hover:bg-blue-50 disabled:opacity-60 ${
-                      notification.readAt ? 'text-gray-600' : 'bg-blue-50/60 font-medium'
+                    className={`w-full border-b px-4 py-3 text-left text-sm transition disabled:opacity-60 ${styles.divider} ${styles.itemHover} ${
+                      notification.readAt ? styles.read : styles.unread
                     }`}
                   >
                     <span className="block">{notification.message}</span>
                     <time
                       dateTime={notification.createdAt}
-                      className="mt-1 block text-xs font-normal text-gray-400"
+                      className={`mt-1 block text-xs font-normal ${styles.muted}`}
                     >
                       {new Date(notification.createdAt).toLocaleString()}
                     </time>
@@ -191,7 +213,7 @@ export function NotificationBell({ variant = 'light' }: NotificationBellProps) {
               type="button"
               disabled={isLoadingOlder}
               onClick={() => void loadOlderNotifications()}
-              className="w-full px-4 py-3 text-sm font-semibold text-blue-700 transition hover:bg-blue-50 disabled:opacity-60"
+              className={`w-full px-4 py-3 text-sm font-semibold transition disabled:opacity-60 ${styles.loadOlder}`}
             >
               {isLoadingOlder ? 'Loading…' : 'Load older notifications'}
             </button>

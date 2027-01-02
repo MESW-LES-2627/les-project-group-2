@@ -293,7 +293,7 @@ export function TripsCard({
     <section
       role="region"
       aria-label="Member trips panel"
-      className="pointer-events-auto flex max-h-[calc(100dvh-4.75rem)] w-full max-w-sm flex-col overflow-hidden rounded-xl bg-slate-900/95 text-white shadow-2xl backdrop-blur-md lg:max-h-[calc(100dvh-2rem)] lg:w-80 lg:max-w-none"
+      className="pointer-events-auto flex max-h-[calc(100dvh-4.75rem)] w-full max-w-sm flex-col overflow-hidden rounded-xl border border-white/10 bg-slate-900/95 text-white shadow-2xl backdrop-blur-md lg:max-h-[calc(100dvh-2rem)] lg:w-80 lg:max-w-none"
     >
       {/* App name on top */}
       <div className="flex shrink-0 items-center gap-2.5 px-4 pb-2 pt-4">

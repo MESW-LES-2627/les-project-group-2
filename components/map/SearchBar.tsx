@@ -85,8 +85,8 @@ export function SearchBar({ onSelectPlace, placeholder = 'Search places in Portu
 
   return (
     <div ref={containerRef} className="relative w-full max-w-md sm:max-w-lg">
-      <div className="relative flex items-center shadow-xl rounded-2xl bg-slate-900/90 backdrop-blur-md border border-white/15 text-white transition-all focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
-        <Search className="absolute left-4 h-5 w-5 text-slate-400 pointer-events-none" />
+      <div className="relative flex h-10 items-center rounded-xl border border-white/10 bg-slate-900/95 text-white shadow-2xl backdrop-blur-md transition-colors focus-within:border-sky-400/60">
+        <Search className="pointer-events-none absolute left-3 h-4 w-4 text-slate-400" />
         <input
           type="text"
           value={query}
@@ -100,15 +100,15 @@ export function SearchBar({ onSelectPlace, placeholder = 'Search places in Portu
           }}
           onFocus={() => results.length > 0 && setIsOpen(true)}
           placeholder={placeholder}
-          className="w-full bg-transparent py-3 pl-12 pr-10 text-sm text-white placeholder:text-slate-400 outline-none"
+          className="h-full w-full bg-transparent pl-10 pr-10 text-sm text-white placeholder:text-slate-400 outline-none"
         />
         {loading ? (
-          <Loader2 className="absolute right-3.5 h-4 w-4 animate-spin text-slate-400" />
+          <Loader2 className="absolute right-3 h-4 w-4 animate-spin text-slate-400" />
         ) : query ? (
           <button
             type="button"
             onClick={handleClear}
-            className="absolute right-3 p-1 rounded-full text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+            className="absolute right-2 rounded-lg p-1 text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
             title="Clear search"
           >
             <X className="h-4 w-4" />
@@ -117,13 +117,13 @@ export function SearchBar({ onSelectPlace, placeholder = 'Search places in Portu
       </div>
 
       {isOpen && (
-        <ul className="absolute z-50 left-0 right-0 mt-2 max-h-80 overflow-y-auto rounded-2xl bg-slate-900/95 backdrop-blur-md border border-white/15 shadow-2xl divide-y divide-white/5 py-1.5 animate-in fade-in-50 slide-in-from-top-2">
+        <ul className="trips-panel-scroll absolute left-0 right-0 z-50 mt-2 max-h-80 divide-y divide-white/5 overflow-y-auto rounded-xl border border-white/10 bg-slate-900/95 py-1.5 shadow-2xl backdrop-blur-md animate-in fade-in-50 slide-in-from-top-2">
           {results.map((place) => (
             <li key={place.placeId}>
               <button
                 type="button"
                 onClick={() => handleSelect(place)}
-                className="w-full text-left px-4 py-3 hover:bg-white/10 transition-colors flex items-start gap-3 group"
+                className="w-full text-left px-4 py-3 hover:bg-white/[0.06] transition-colors flex items-start gap-3 group"
               >
                 <div className="p-2 rounded-xl bg-blue-500/10 text-blue-400 group-hover:bg-blue-500 group-hover:text-white transition-colors shrink-0 mt-0.5">
                   <MapPin className="h-4 w-4" />
