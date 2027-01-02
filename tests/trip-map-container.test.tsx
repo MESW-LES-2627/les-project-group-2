@@ -245,6 +245,19 @@ describe('TripMapContainer Unit Tests', () => {
       expect(screen.queryByTestId('pin-vote-card')).toBeNull()
     })
 
+    // Focus the confirmed pin on the map without opening the spot modal
+    fireEvent.click(screen.getByTestId('toggle-confirmed-spots-button'))
+    fireEvent.click(screen.getByTestId('focus-pin-button-pin-confirmed'))
+    await waitFor(() => {
+      expect(screen.queryByTestId('confirmed-spots-card')).toBeNull()
+    })
+    expect(capturedMapProps?.flyToTarget).toEqual({
+      lat: confirmedPin.lat,
+      lng: confirmedPin.lng,
+      zoom: 15,
+    })
+    expect(screen.queryByTestId('pin-vote-card')).toBeNull()
+
     // Open ItineraryModal and assign pin to day-1
     fireEvent.click(screen.getByTestId('toggle-itinerary-button'))
     expect(screen.getByTestId('itinerary-modal')).toBeDefined()
@@ -290,6 +303,7 @@ describe('TripMapContainer Unit Tests', () => {
     })
     fireEvent.click(screen.getByTestId('revert-pin-from-list-pin-confirmed'))
     expect(screen.getByTestId('toggle-confirmed-spots-button').textContent).toContain('Confirmed (0)')
+    expect(screen.queryByTestId('pin-vote-card')).toBeNull()
   })
 
   it('centers the map on an event selected from the timeline', async () => {

@@ -398,13 +398,15 @@ export function TripMapContainer(props: TripMapContainerProps) {
    * @brief Handles confirming or unconfirming a pin and persists the change to the trip.
    */
   const handleConfirmToggle = useCallback(
-    (updatedPin: Pin) => {
+    (updatedPin: Pin, options?: { selectPin?: boolean }) => {
       const normalizedPin = updatedPin.isConfirmed
         ? updatedPin
         : { ...updatedPin, itineraryDayId: null, startTime: null, itineraryOrder: null }
       const previousPin = pins.find((p) => p.id === normalizedPin.id)
       setPins((prev) => prev.map((p) => (p.id === normalizedPin.id ? normalizedPin : p)))
-      setSelectedPin(normalizedPin)
+      if (options?.selectPin !== false) {
+        setSelectedPin(normalizedPin)
+      }
 
       if (!shouldPersist) return
 
@@ -544,6 +546,15 @@ export function TripMapContainer(props: TripMapContainerProps) {
   }, [])
 
   /**
+   * @brief Focuses a confirmed pin on the map without opening its details modal.
+   */
+  const handleFocusConfirmedPin = useCallback((pin: Pin) => {
+    setIsConfirmedSpotsOpen(false)
+    setSelectedPin(null)
+    setFlyToTarget({ lat: pin.lat, lng: pin.lng, zoom: 15 })
+  }, [])
+
+  /**
    * @brief Filters the map to show only the confirmed spots for a specific itinerary day and adapts zoom.
    */
   const handleViewDaySpots = useCallback(
@@ -606,7 +617,7 @@ export function TripMapContainer(props: TripMapContainerProps) {
    */
   const handleRevertPin = useCallback(
     (pinToRevert: Pin) => {
-      handleConfirmToggle({ ...pinToRevert, isConfirmed: false })
+      handleConfirmToggle({ ...pinToRevert, isConfirmed: false }, { selectPin: false })
     },
     [handleConfirmToggle]
   )
@@ -762,6 +773,7 @@ export function TripMapContainer(props: TripMapContainerProps) {
         pins={pins}
         isOrganizer={isOrganizer}
         onSelectPin={handleSelectConfirmedPin}
+        onFocusPin={handleFocusConfirmedPin}
         onRevertPin={handleRevertPin}
       />
 

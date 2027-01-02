@@ -99,7 +99,7 @@ describe('ConfirmedSpotsCard Component', () => {
     expect(screen.getByTestId('confirmed-spot-name-pin-2').textContent).toBe('Time Out Market')
   })
 
-  it('triggers onSelectPin when clicking spot name or view on map button', () => {
+  it('triggers onSelectPin when clicking the spot name', () => {
     const onSelectPin = vi.fn()
     render(
       <ConfirmedSpotsCard
@@ -110,32 +110,61 @@ describe('ConfirmedSpotsCard Component', () => {
       />
     )
 
-    // Click spot name
     fireEvent.click(screen.getByTestId('confirmed-spot-name-pin-1'))
     expect(onSelectPin).toHaveBeenCalledWith(confirmedPin1)
+  })
 
-    // Click view on map
+  it('triggers onFocusPin instead of onSelectPin when clicking the view on map icon button', () => {
+    const onSelectPin = vi.fn()
+    const onFocusPin = vi.fn()
+    render(
+      <ConfirmedSpotsCard
+        isOpen={true}
+        onClose={vi.fn()}
+        pins={[confirmedPin1]}
+        onSelectPin={onSelectPin}
+        onFocusPin={onFocusPin}
+      />
+    )
+
     fireEvent.click(screen.getByTestId('focus-pin-button-pin-1'))
-    expect(onSelectPin).toHaveBeenCalledTimes(2)
+    expect(onFocusPin).toHaveBeenCalledWith(confirmedPin1)
+    expect(onSelectPin).not.toHaveBeenCalled()
+  })
+
+  it('does not repeat confirmed status on each spot card', () => {
+    render(
+      <ConfirmedSpotsCard
+        isOpen={true}
+        onClose={vi.fn()}
+        pins={[confirmedPin1]}
+      />
+    )
+
+    expect(screen.queryByTestId('confirmed-spot-badge-pin-1')).toBeNull()
+    expect(screen.queryByText('★ Confirmed')).toBeNull()
   })
 
   it('allows organizer to revert a confirmed spot from the list', () => {
     const onRevertPin = vi.fn()
+    const onSelectPin = vi.fn()
     render(
       <ConfirmedSpotsCard
         isOpen={true}
         onClose={vi.fn()}
         pins={[confirmedPin1]}
         isOrganizer={true}
+        onSelectPin={onSelectPin}
         onRevertPin={onRevertPin}
       />
     )
 
     const revertBtn = screen.getByTestId('revert-pin-from-list-pin-1')
-    expect(revertBtn).toBeDefined()
+    expect(revertBtn.textContent).toBe('')
     fireEvent.click(revertBtn)
 
     expect(onRevertPin).toHaveBeenCalledWith(confirmedPin1)
+    expect(onSelectPin).not.toHaveBeenCalled()
   })
 
   it('hides revert button when caller is not an organizer', () => {
