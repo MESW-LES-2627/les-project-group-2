@@ -16,7 +16,6 @@ test.describe('US-1.5: My Trips Dashboard', () => {
     })
 
     await page.goto('/dashboard')
-    await page.locator('[data-testid="toggle-trips-card-button"]').click()
 
     await expect(page.getByRole('region', { name: 'Member trips panel' })).toBeVisible()
     await expect(page.getByText('Trip Alpha')).toBeVisible()
@@ -42,7 +41,6 @@ test.describe('US-1.5: My Trips Dashboard', () => {
     })
 
     await page.goto('/dashboard')
-    await page.locator('[data-testid="toggle-trips-card-button"]').click()
 
     const tripCard = page.locator('[data-testid="trip-rectangle-trip-1"]')
     await expect(tripCard).toBeVisible()
@@ -64,7 +62,6 @@ test.describe('US-1.5: My Trips Dashboard', () => {
     })
 
     await page.goto('/dashboard')
-    await page.locator('[data-testid="toggle-trips-card-button"]').click()
 
     await page.locator('[data-testid="trip-rectangle-trip-open"]').click()
 
@@ -82,7 +79,6 @@ test.describe('US-1.5: My Trips Dashboard', () => {
     })
 
     await page.goto('/dashboard')
-    await page.locator('[data-testid="toggle-trips-card-button"]').click()
 
     await expect(page.locator('[data-testid="no-trips-message"]')).toBeVisible()
     await expect(page.getByText('No trips found')).toBeVisible()

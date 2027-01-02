@@ -5,6 +5,7 @@ import { createClient } from '@/utils/supabase/server'
 import { TripMapContainer } from '@/components/map/TripMapContainer'
 import { getTripPins } from '@/app/trips/actions/get-trip-pins'
 import { getTripItineraryDays } from '@/app/trips/actions/itinerary'
+import { getUserMemberTrips } from '@/app/trips/actions/get-member-trips'
 import { mapExpenseRows, type Expense, type ExpenseRow } from '@/utils/expenses'
 
 /**
@@ -95,9 +96,10 @@ async function TripMapContent({ params }: TripMapPageProps) {
 
   const isOrganizer = trip.organizer_id === user.id
   const userEmail = user.email ?? 'member@planit.app'
-  const [initialPins, initialItineraryDays, { username, avatarUrl }, expenseResult] = await Promise.all([
+  const [initialPins, initialItineraryDays, memberTrips, { username, avatarUrl }, expenseResult] = await Promise.all([
     getTripPins(id),
     getTripItineraryDays(id),
+    getUserMemberTrips(),
     fetchUserProfile(supabase, user.id),
     Promise.resolve(
       supabase
@@ -118,6 +120,7 @@ async function TripMapContent({ params }: TripMapPageProps) {
         currentUsername={username}
         currentUserAvatar={avatarUrl}
         cartoApiKey={cartoApiKey}
+        initialTrips={memberTrips}
         initialPins={initialPins}
         initialItineraryDays={initialItineraryDays}
         initialExpenses={initialExpenses}
