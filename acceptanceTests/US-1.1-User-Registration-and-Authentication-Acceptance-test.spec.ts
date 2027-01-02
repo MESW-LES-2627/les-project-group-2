@@ -91,6 +91,7 @@ test.describe('US-1.1: User Registration and Authentication', () => {
     })
 
     await page.goto('/dashboard')
+    await page.getByTitle('Traveler').click()
     await expect(page.getByTitle('Sign out')).toBeVisible()
 
     await page.getByTitle('Sign out').click()

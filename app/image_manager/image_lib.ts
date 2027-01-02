@@ -18,9 +18,9 @@ export async function savePicture(
   const file = (formData.get('file') || formData.get('profile_pic')) as File | null
 
   if (!file || file.size === 0) return { error: 'The file is...empty...?' }
-  if (file.size > MAX_SIZE) return { error: 'Máx. 15MB' }
+  if (file.size > MAX_SIZE) return { error: 'Max. 15MB' }
 
-  // Converte para PNG 
+  // Convert to PNG
   let png: Buffer
   try {
     const input = Buffer.from(await file.arrayBuffer())
@@ -41,7 +41,7 @@ export async function savePicture(
   if (uploadError) return { error: uploadError.message }
 
   const { data } = supabase.storage.from(bucket).getPublicUrl(path)
-  const url = `${data.publicUrl}?v=${Date.now()}` // evita cache da foto antiga
+  const url = `${data.publicUrl}?v=${Date.now()}` // avoid caching the old photo
 
   return { success: true, url }
 }

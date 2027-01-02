@@ -9,6 +9,10 @@ vi.mock('@/app/profile/actions', () => ({
   softDeleteAccount: vi.fn(),
 }))
 
+vi.mock('@/app/entry/actions/auth', () => ({
+  logout: vi.fn(),
+}))
+
 describe('ProfileCard Component', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -31,7 +35,7 @@ describe('ProfileCard Component', () => {
     expect(container.firstChild).toBeNull()
   })
 
-  it('renders profile card in view mode with avatar, username, email, and 2 action buttons', () => {
+  it('renders profile card in view mode with avatar, username, email, and action buttons', () => {
     render(
       <ProfileCard
         isOpen={true}
@@ -51,6 +55,7 @@ describe('ProfileCard Component', () => {
 
     expect(screen.getByRole('button', { name: 'Delete account' })).toBeDefined()
     expect(screen.getByRole('button', { name: 'Edit' })).toBeDefined()
+    expect(screen.getByTitle('Sign out')).toBeDefined()
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
   })
 

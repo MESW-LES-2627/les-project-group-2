@@ -19,7 +19,13 @@ import {
   reorderUntimedDayPinIds,
   sortDayPins,
 } from '@/services/itinerary-order'
-import { CalendarDays, Clock, GripVertical, Lock, X } from 'lucide-react'
+import { CalendarDays, Clock, GripVertical, Lock } from 'lucide-react'
+import {
+  Modal,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+} from '@/components/ui/Modal'
 
 interface ItineraryModalProps {
   isOpen: boolean
@@ -104,10 +110,10 @@ function getCardBorderClasses(isReorderTarget: boolean, isOrganizer: boolean, is
     ? 'border-blue-400 ring-2 ring-blue-400/50 bg-blue-500/15'
     : 'border-white/10'
   const interactiveClass = isOrganizer
-    ? 'cursor-grab active:cursor-grabbing hover:border-blue-400/40 hover:bg-slate-800'
+    ? 'cursor-grab active:cursor-grabbing hover:border-blue-400/40 hover:bg-white/[0.06]'
     : ''
   const draggingClass = isDragging ? 'opacity-50 ring-2 ring-blue-400' : ''
-  return `group rounded-xl border bg-slate-800/80 p-3 transition-all ${targetClass} ${interactiveClass} ${draggingClass}`
+  return `group rounded-lg border bg-white/[0.03] p-3 transition-all ${targetClass} ${interactiveClass} ${draggingClass}`
 }
 
 function ItineraryCardHeader({ pin, startTime }: { pin: Pin; startTime: string | null }) {
@@ -235,7 +241,7 @@ function ItineraryTimeline({ days, pinsByDay, onSelectPin }: ItineraryTimelinePr
   return (
     <div
       data-testid="itinerary-timeline"
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-slate-950/30 p-4 sm:p-6"
+      className="trips-panel-scroll flex min-h-0 flex-1 flex-col overflow-y-auto bg-white/[0.02] p-4 sm:p-6"
     >
       {chronologicalDays.length === 0 ? (
         <div
@@ -259,7 +265,7 @@ function ItineraryTimeline({ days, pinsByDay, onSelectPin }: ItineraryTimelinePr
               <li
                 key={day.id}
                 data-testid={`timeline-day-${day.id}`}
-                className="rounded-xl border border-white/10 bg-slate-900/70 p-4"
+                className="rounded-lg border border-white/10 bg-white/[0.03] p-4"
               >
                 <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-white/10 pb-3">
                   <div>
@@ -286,7 +292,7 @@ function ItineraryTimeline({ days, pinsByDay, onSelectPin }: ItineraryTimelinePr
                       <li
                         key={pin.id}
                         data-testid={`timeline-event-${pin.id}`}
-                        className="flex items-center gap-3 rounded-lg bg-white/5 p-3"
+                        className="flex items-center gap-3 rounded-lg bg-white/[0.04] p-3"
                       >
                         <span
                           data-testid={`timeline-event-time-${pin.id}`}
@@ -349,80 +355,67 @@ function ItineraryModalHeader({
         ? 'Drag confirmed spots, set start times, or drag untimed events to reorder.'
         : 'Only the trip organizer can update or schedule the itinerary.'
 
-  return (
-    <div className="flex items-center justify-between gap-4 border-b border-white/10 px-6 py-4">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-500/30 bg-blue-500/20 text-blue-300">
-          <CalendarDays className="h-5 w-5" />
-        </div>
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h2 className="text-lg font-bold text-white">Trip Itinerary</h2>
-            {!isOrganizer && (
-              <span
-                data-testid="itinerary-readonly-badge"
-                className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-slate-300"
-              >
-                View only
-              </span>
-            )}
-          </div>
-          <p className="text-xs text-slate-400">{description}</p>
-        </div>
-      </div>
-
-      <div className="flex items-center gap-2">
-        <div
-          role="group"
-          aria-label="Itinerary view"
-          className="flex rounded-lg border border-white/10 bg-slate-950/50 p-1"
-        >
-          <button
-            type="button"
-            data-testid="itinerary-view-button"
-            aria-pressed={activeView === 'itinerary'}
-            onClick={() => onChangeView('itinerary')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-              activeView === 'itinerary'
-                ? 'bg-blue-500/25 text-blue-200'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Itinerary
-          </button>
-          <button
-            type="button"
-            data-testid="timeline-view-button"
-            aria-pressed={activeView === 'timeline'}
-            onClick={() => onChangeView('timeline')}
-            className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-              activeView === 'timeline'
-                ? 'bg-blue-500/25 text-blue-200'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            Timeline
-          </button>
-        </div>
-        <button
-          type="button"
-          data-testid="close-itinerary-modal"
-          onClick={onClose}
-          className="rounded-full p-2 text-slate-400 transition hover:bg-white/10 hover:text-white"
-          aria-label="Close itinerary modal"
-        >
-          <X className="h-5 w-5" />
-        </button>
-      </div>
+  const viewSwitcher = (
+    <div
+      role="group"
+      aria-label="Itinerary view"
+      className="flex rounded-lg border border-white/10 bg-white/[0.03] p-1"
+    >
+      <button
+        type="button"
+        data-testid="itinerary-view-button"
+        aria-pressed={activeView === 'itinerary'}
+        onClick={() => onChangeView('itinerary')}
+        className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+          activeView === 'itinerary'
+            ? 'bg-white/10 text-white'
+            : 'text-slate-400 hover:text-white'
+        }`}
+      >
+        Itinerary
+      </button>
+      <button
+        type="button"
+        data-testid="timeline-view-button"
+        aria-pressed={activeView === 'timeline'}
+        onClick={() => onChangeView('timeline')}
+        className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+          activeView === 'timeline'
+            ? 'bg-white/10 text-white'
+            : 'text-slate-400 hover:text-white'
+        }`}
+      >
+        Timeline
+      </button>
     </div>
+  )
+
+  return (
+    <ModalHeader
+      title="Trip Itinerary"
+      description={description}
+      icon={<CalendarDays className="h-5 w-5" />}
+      badge={
+        !isOrganizer && (
+          <span
+            data-testid="itinerary-readonly-badge"
+            className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium text-slate-300"
+          >
+            View only
+          </span>
+        )
+      }
+      actions={viewSwitcher}
+      onClose={onClose}
+      closeLabel="Close itinerary modal"
+      closeTestId="close-itinerary-modal"
+    />
   )
 }
 
-/**
- * @brief Large centered modal displaying Unassigned confirmed places on the left and locked itinerary day columns on the right.
- */
-export function ItineraryModal({
-  isOpen,
+type ItineraryModalBodyProps = Omit<ItineraryModalProps, 'isOpen'>
+
+function ItineraryModalBody({
   onClose,
   pins,
   itineraryDays,
@@ -434,13 +427,11 @@ export function ItineraryModal({
   onSelectPin,
   onViewDaySpots,
   onViewAllDays,
-}: ItineraryModalProps) {
+}: ItineraryModalBodyProps) {
   const [activeView, setActiveView] = useState<'itinerary' | 'timeline'>('itinerary')
   const [draggedPinId, setDraggedPinId] = useState<string | null>(null)
   const [dragOverTarget, setDragOverTarget] = useState<string | null>(null)
   const [dragOverPinId, setDragOverPinId] = useState<string | null>(null)
-
-  if (!isOpen) return null
 
   const { confirmedPins, validDayIds, unassignedPins, pinsByDay } = partitionConfirmedPins(
     pins,
@@ -550,21 +541,15 @@ export function ItineraryModal({
   }
 
   return (
-    <div
-      data-testid="itinerary-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Trip Itinerary"
-      className="fixed inset-0 z-[900] flex items-center justify-center bg-slate-950/75 p-4 sm:p-6 backdrop-blur-sm"
-    >
-      <div className="flex h-[85vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900/95 text-white shadow-2xl backdrop-blur-xl">
-        <ItineraryModalHeader
-          activeView={activeView}
-          isOrganizer={isOrganizer}
-          onChangeView={setActiveView}
-          onClose={onClose}
-        />
+    <>
+      <ItineraryModalHeader
+        activeView={activeView}
+        isOrganizer={isOrganizer}
+        onChangeView={setActiveView}
+        onClose={onClose}
+      />
 
+      <ModalContent className="flex flex-col overflow-hidden p-0">
         {activeView === 'timeline' ? (
           <ItineraryTimeline days={itineraryDays} pinsByDay={pinsByDay} onSelectPin={onSelectPin} />
         ) : (
@@ -576,7 +561,7 @@ export function ItineraryModal({
             onDragLeave={() => handleDragLeave('unassigned')}
             onDrop={(e) => handleDrop(e, null)}
             className={`flex w-full shrink-0 flex-col border-b border-white/10 md:w-80 md:border-b-0 md:border-r transition-colors ${
-              dragOverTarget === 'unassigned' ? 'bg-blue-500/10' : 'bg-slate-950/40'
+              dragOverTarget === 'unassigned' ? 'bg-blue-500/10' : 'bg-white/[0.02]'
             }`}
           >
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
@@ -591,7 +576,7 @@ export function ItineraryModal({
               </span>
             </div>
 
-            <div className="flex-1 space-y-2.5 overflow-y-auto p-4">
+            <div className="trips-panel-scroll flex-1 space-y-2.5 overflow-y-auto p-4">
               {unassignedPins.map((pin) => (
                 <ItineraryPlaceCard
                   key={pin.id}
@@ -628,7 +613,7 @@ export function ItineraryModal({
           {/* Right Area: Locked Trip Days */}
           <div
             data-testid="itinerary-days-container"
-            className="flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-900/60"
+            className="flex min-w-0 flex-1 flex-col overflow-hidden bg-slate-900/40"
           >
             {itineraryDays.length === 0 ? (
               <div
@@ -644,7 +629,7 @@ export function ItineraryModal({
                 </p>
               </div>
             ) : (
-              <div className="flex flex-1 gap-4 overflow-x-auto p-4">
+              <div className="trips-panel-scroll flex flex-1 gap-4 overflow-x-auto p-4">
                 {itineraryDays.map((day, index) => {
                   const dayPins = pinsByDay.get(day.id) ?? []
                   const isDragTarget = dragOverTarget === day.id
@@ -659,7 +644,7 @@ export function ItineraryModal({
                       className={`flex w-72 shrink-0 flex-col rounded-xl border transition-colors ${
                         isDragTarget
                           ? 'border-blue-400/60 bg-blue-500/10'
-                          : 'border-white/10 bg-slate-950/40'
+                          : 'border-white/10 bg-white/[0.03]'
                       }`}
                     >
                       <div className="border-b border-white/10 px-4 py-3">
@@ -688,7 +673,7 @@ export function ItineraryModal({
                         )}
                       </div>
 
-                      <div className="flex-1 space-y-2.5 overflow-y-auto p-3">
+                      <div className="trips-panel-scroll flex-1 space-y-2.5 overflow-y-auto p-3">
                         {dayPins.map((pin) => (
                           <ItineraryPlaceCard
                             key={pin.id}
@@ -715,7 +700,31 @@ export function ItineraryModal({
           </div>
           </div>
         )}
-      </div>
-    </div>
+      </ModalContent>
+
+      <ModalFooter>
+        <span className="mr-auto text-xs text-slate-400">
+          {confirmedPins.length} confirmed {confirmedPins.length === 1 ? 'spot' : 'spots'}
+        </span>
+      </ModalFooter>
+    </>
+  )
+}
+
+/**
+ * @brief Large centered modal displaying Unassigned confirmed places on the left and locked itinerary day columns on the right.
+ */
+export function ItineraryModal({ isOpen, ...props }: ItineraryModalProps) {
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={props.onClose}
+      ariaLabel="Trip Itinerary"
+      testId="itinerary-modal"
+      size="xl"
+      panelClassName="h-[85vh]"
+    >
+      <ItineraryModalBody {...props} />
+    </Modal>
   )
 }

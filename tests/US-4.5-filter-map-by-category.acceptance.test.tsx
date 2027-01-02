@@ -5,7 +5,7 @@
 
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { TripMapContainer } from '@/components/map/TripMapContainer'
 import type { ItineraryDay, Pin } from '@/types/map'
 
@@ -185,6 +185,8 @@ describe('US-4.5: Filter Map by Category', () => {
     fireEvent.click(screen.getByTestId('timeline-event-name-pin-visit-day1'))
 
     expect(screen.getByTestId('marker-pin-visit-day1')).toBeTruthy()
-    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    })
   })
 })

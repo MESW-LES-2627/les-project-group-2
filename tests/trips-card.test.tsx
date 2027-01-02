@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import React from 'react'
-import { render, screen, fireEvent, cleanup, within } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react'
 import { TripsCard } from '@/components/map/TripsCard'
 import { TripMapContainer } from '@/components/map/TripMapContainer'
 import type {
@@ -290,7 +290,7 @@ describe('TripMapContainer integration with TripsCard', () => {
     cleanup()
   })
 
-  it('always shows the member trips panel with actions only for the selected map trip', () => {
+  it('always shows the member trips panel with actions only for the selected map trip', async () => {
     render(
       <TripMapContainer
         tripId="trip-1"
@@ -321,12 +321,16 @@ describe('TripMapContainer integration with TripsCard', () => {
 
     // Clicking the active trip button again closes the modal.
     fireEvent.click(within(activeCard).getByTestId('toggle-confirmed-spots-button'))
-    expect(screen.queryByTestId('confirmed-spots-card')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('confirmed-spots-card')).toBeNull()
+    })
 
     // Opening and closing the active trip itinerary modal.
     fireEvent.click(within(activeCard).getByTestId('toggle-itinerary-button'))
     expect(screen.getByTestId('itinerary-modal')).toBeDefined()
     fireEvent.click(screen.getByTestId('close-itinerary-modal'))
-    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    })
   })
 })

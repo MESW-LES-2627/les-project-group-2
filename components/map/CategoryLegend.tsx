@@ -5,6 +5,7 @@
  * @brief Interactive legend that explains each pin category and lets members filter the map by category.
  */
 
+import { Check } from 'lucide-react'
 import { PIN_CATEGORIES, type PinCategory } from '@/types/map'
 
 interface CategoryLegendProps {
@@ -14,15 +15,15 @@ interface CategoryLegendProps {
 }
 
 function getCategoryButtonClasses(isInteractive: boolean, hasFilter: boolean, isSelected: boolean) {
-  const base = 'flex w-full items-center gap-2 rounded-xl px-2 py-1 text-left text-xs font-medium transition'
+  const base = 'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-slate-300 transition-colors'
   if (!isInteractive) return base
   if (isSelected) {
-    return `${base} bg-blue-50 text-blue-900 ring-1 ring-blue-400`
+    return `${base} bg-slate-800/80 text-white ring-1 ring-sky-400/40`
   }
   if (hasFilter) {
-    return `${base} opacity-45 hover:bg-slate-100 hover:opacity-85`
+    return `${base} opacity-45 hover:bg-white/[0.06] hover:opacity-85`
   }
-  return `${base} hover:bg-slate-100`
+  return `${base} hover:bg-white/[0.06] hover:text-white`
 }
 
 /**
@@ -42,10 +43,10 @@ export function CategoryLegend({
       data-testid="category-legend"
       role="region"
       aria-label="Map legend"
-      className="absolute bottom-10 right-4 z-[800] min-w-[165px] rounded-2xl bg-white/95 p-3 shadow-xl backdrop-blur-md border border-slate-200 text-slate-900"
+      className="absolute bottom-4 right-4 z-[800] min-w-[200px] rounded-xl border border-white/10 bg-slate-900/95 p-3 text-white shadow-2xl backdrop-blur-md"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
           {isInteractive ? 'Filter by category' : 'Legend'}
         </p>
         {hasFilter && onClearCategories && (
@@ -54,7 +55,7 @@ export function CategoryLegend({
             data-testid="category-filter-clear"
             aria-label="Clear category filter"
             onClick={onClearCategories}
-            className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 transition hover:bg-slate-200 hover:text-slate-900"
+            className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-semibold text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
           >
             All
           </button>
@@ -72,7 +73,14 @@ export function CategoryLegend({
               >
                 {item.icon}
               </span>
-              <span>{item.label}</span>
+              <span className="flex-1">{item.label}</span>
+              {isSelected && (
+                <Check
+                  data-testid={`category-filter-check-${item.value}`}
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 shrink-0 text-sky-400"
+                />
+              )}
             </>
           )
 

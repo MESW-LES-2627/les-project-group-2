@@ -121,6 +121,9 @@ describe('TripMapContainer Unit Tests', () => {
 
     expect(screen.getByText('PlanIt')).toBeDefined()
     expect(screen.getByText('traveler@planit.app')).toBeDefined()
+    expect(screen.queryByTitle('Sign out')).toBeNull()
+
+    fireEvent.click(screen.getByTitle('traveler@planit.app'))
     expect(screen.getByTitle('Sign out')).toBeDefined()
 
     await waitFor(() => {
@@ -226,7 +229,7 @@ describe('TripMapContainer Unit Tests', () => {
       />
     )
 
-    // Toggle ConfirmedSpotsCard, select pin, and revert
+    // Toggle ConfirmedSpotsCard, select pin, and verify it closes while the spot modal opens
     fireEvent.click(screen.getByTestId('toggle-confirmed-spots-button'))
     expect(screen.getByTestId('confirmed-spots-card')).toBeDefined()
     fireEvent.click(screen.getByTestId('confirmed-spot-name-pin-confirmed'))
@@ -235,6 +238,28 @@ describe('TripMapContainer Unit Tests', () => {
       lng: confirmedPin.lng,
       zoom: 15,
     })
+    await waitFor(() => {
+      expect(screen.queryByTestId('confirmed-spots-card')).toBeNull()
+    })
+    expect(screen.getByTestId('pin-vote-card')).toBeDefined()
+    expect(screen.getByTestId('pin-name').textContent).toBe('Belém Tower')
+    fireEvent.click(screen.getByTestId('close-pin-card'))
+    await waitFor(() => {
+      expect(screen.queryByTestId('pin-vote-card')).toBeNull()
+    })
+
+    // Focus the confirmed pin on the map without opening the spot modal
+    fireEvent.click(screen.getByTestId('toggle-confirmed-spots-button'))
+    fireEvent.click(screen.getByTestId('focus-pin-button-pin-confirmed'))
+    await waitFor(() => {
+      expect(screen.queryByTestId('confirmed-spots-card')).toBeNull()
+    })
+    expect(capturedMapProps?.flyToTarget).toEqual({
+      lat: confirmedPin.lat,
+      lng: confirmedPin.lng,
+      zoom: 15,
+    })
+    expect(screen.queryByTestId('pin-vote-card')).toBeNull()
 
     // Open ItineraryModal and assign pin to day-1
     fireEvent.click(screen.getByTestId('toggle-itinerary-button'))
@@ -257,19 +282,34 @@ describe('TripMapContainer Unit Tests', () => {
 
     // Click pin inside ItineraryModal to fly to it and close modal
     fireEvent.click(within(day1).getByRole('button', { name: 'Belém Tower' }))
-    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    })
 
     // Reopen and close via close button
     fireEvent.click(screen.getByTestId('toggle-itinerary-button'))
     fireEvent.click(screen.getByTestId('close-itinerary-modal'))
-    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    })
 
-    // Revert pin from ConfirmedSpotsCard
+    // Close spot modal, reopen ConfirmedSpotsCard, and revert pin from the list
+    if (screen.queryByTestId('pin-vote-card')) {
+      fireEvent.click(screen.getByTestId('close-pin-card'))
+      await waitFor(() => {
+        expect(screen.queryByTestId('pin-vote-card')).toBeNull()
+      })
+    }
+    fireEvent.click(screen.getByTestId('toggle-confirmed-spots-button'))
+    await waitFor(() => {
+      expect(screen.getByTestId('confirmed-spots-card')).toBeDefined()
+    })
     fireEvent.click(screen.getByTestId('revert-pin-from-list-pin-confirmed'))
     expect(screen.getByTestId('toggle-confirmed-spots-button').textContent).toContain('Confirmed (0)')
+    expect(screen.queryByTestId('pin-vote-card')).toBeNull()
   })
 
-  it('centers the map on an event selected from the timeline', () => {
+  it('centers the map on an event selected from the timeline', async () => {
     const eventPin: Pin = {
       ...testPins[0],
       id: 'timeline-pin',
@@ -292,7 +332,9 @@ describe('TripMapContainer Unit Tests', () => {
     fireEvent.click(screen.getByTestId('timeline-view-button'))
     fireEvent.click(screen.getByTestId('timeline-event-name-timeline-pin'))
 
-    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    })
     expect(capturedMapProps?.flyToTarget).toEqual({
       lat: eventPin.lat,
       lng: eventPin.lng,
@@ -339,7 +381,9 @@ describe('TripMapContainer Unit Tests', () => {
     fireEvent.click(screen.getByTestId('toggle-itinerary-button'))
     fireEvent.click(screen.getByTestId('view-day-spots-day-1'))
 
-    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    })
     expect(capturedMapProps?.pins.map((p) => p.id)).toEqual(['pin-day1'])
     expect(capturedMapProps?.fitBoundsTarget).toEqual([[38.6916, -9.216]])
 
@@ -359,7 +403,9 @@ describe('TripMapContainer Unit Tests', () => {
     const unassignedCol = screen.getByTestId('itinerary-column-unassigned')
     fireEvent.click(within(unassignedCol).getByTestId('view-all-days-button'))
 
-    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    })
     expect(capturedMapProps?.pins).toHaveLength(3)
   })
 })

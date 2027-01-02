@@ -47,6 +47,8 @@ describe('CategoryLegend', () => {
     const visitBtn = screen.getByTestId('category-filter-visit')
     expect(foodBtn.getAttribute('aria-pressed')).toBe('true')
     expect(visitBtn.getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByTestId('category-filter-check-food')).toBeTruthy()
+    expect(screen.queryByTestId('category-filter-check-visit')).toBeNull()
 
     fireEvent.click(visitBtn)
     expect(onToggleCategory).toHaveBeenCalledWith('visit')

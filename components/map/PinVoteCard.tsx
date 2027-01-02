@@ -2,7 +2,7 @@
 
 /**
  * @file components/map/PinVoteCard.tsx
- * @brief Interactive card for viewing pin details, casting votes, editing/deleting pins, and confirming to the itinerary.
+ * @brief Modal for viewing spot details, casting votes, editing/deleting pins, and confirming to the itinerary.
  */
 
 import React, { useState } from 'react'
@@ -17,12 +17,13 @@ import {
 } from '@/types/map'
 import { toggleVoteOnPin } from '@/services/pin-votes'
 import { canEditPin, canDeletePin } from '@/services/pin-management'
-import { Edit2, Trash2 } from 'lucide-react'
+import { Check, CheckCircle2, Edit2, RotateCcw, ThumbsUp, Trash2 } from 'lucide-react'
+import { Modal, ModalContent, ModalFooter, ModalHeader } from '@/components/ui/Modal'
 import { PinComments } from './PinComments'
 import { formatCents, getEventExpensesTotalCents, type Expense } from '@/utils/expenses'
 
 interface PinVoteCardProps {
-  pin: Pin
+  pin: Pin | null
   currentUserEmail?: string
   currentUserId?: string
   isOrganizer?: boolean
@@ -35,6 +36,8 @@ interface PinVoteCardProps {
   onDeleteComment?: (pinId: string, commentId: string) => Promise<{ error?: string }>
   onClose?: () => void
 }
+
+type PinVoteCardBodyProps = Omit<PinVoteCardProps, 'pin'> & { pin: Pin }
 
 function PinVoteSection({
   voteCount,
@@ -54,129 +57,47 @@ function PinVoteSection({
   const votersTitle = voters.length > 0 ? voters.join(', ') : 'No votes yet'
 
   return (
-    <div className="mt-4 pt-3.5 border-t border-slate-100">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <span
-            data-testid="pin-vote-count"
-            className="text-sm font-bold text-slate-900"
-          >
-            {voteCount} {voteLabel}
-          </span>
-          <p
-            data-testid="pin-voters"
-            className="text-[11px] text-slate-500 truncate max-w-[170px]"
-            title={votersTitle}
-          >
-            {votersText}
-          </p>
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+            <ThumbsUp className="h-3.5 w-3.5" />
+            <span>Voting</span>
+          </div>
+          <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[11px] text-slate-400">
+            <span
+              data-testid="pin-vote-count"
+              className="shrink-0 font-medium text-slate-300"
+            >
+              {voteCount} {voteLabel}
+            </span>
+            <span aria-hidden="true" className="text-slate-600">
+              ·
+            </span>
+            <span
+              data-testid="pin-voters"
+              className="min-w-0 truncate"
+              title={votersTitle}
+            >
+              {votersText}
+            </span>
+          </div>
         </div>
 
-        {isConfirmed ? (
-          <span
-            data-testid="voting-closed-badge"
-            className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-500 border border-slate-200"
-          >
-            Voting closed
-          </span>
-        ) : (
+        {!isConfirmed && (
           <button
             type="button"
             data-testid="vote-pin-button"
             onClick={onToggleVote}
-            className={`rounded-full px-4 py-2 text-xs font-semibold shadow-sm transition ${
-              userHasVoted
-                ? 'bg-amber-100 text-amber-800 hover:bg-amber-200 border border-amber-300'
-                : 'bg-blue-600 text-white hover:bg-blue-700'
-            }`}
+            aria-label={userHasVoted ? 'Remove vote' : 'Vote'}
+            title={userHasVoted ? 'Remove vote' : 'Vote'}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-300 transition-colors hover:text-white"
           >
-            {userHasVoted ? 'Remove vote' : 'Vote'}
+            <ThumbsUp className={`h-4 w-4 ${userHasVoted ? 'fill-current' : ''}`} />
+            <span className="sr-only">{userHasVoted ? 'Remove vote' : 'Vote'}</span>
           </button>
         )}
       </div>
-    </div>
-  )
-}
-
-function PinActionButtons({
-  canEdit,
-  canDelete,
-  onEdit,
-  onDelete,
-}: {
-  canEdit: boolean
-  canDelete: boolean
-  onEdit?: () => void
-  onDelete?: () => void
-}) {
-  if (!canEdit && !canDelete) return null
-
-  return (
-    <div className="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-      {canEdit && (
-        <button
-          type="button"
-          data-testid="edit-pin-button"
-          onClick={onEdit}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition"
-          title="Edit pin details"
-        >
-          <Edit2 className="h-3 w-3" />
-          <span>Edit</span>
-        </button>
-      )}
-      {canDelete && (
-        <button
-          type="button"
-          data-testid="delete-pin-button"
-          onClick={onDelete}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 transition"
-          title="Delete pin"
-        >
-          <Trash2 className="h-3 w-3" />
-          <span>Delete</span>
-        </button>
-      )}
-    </div>
-  )
-}
-
-function PinConfirmButton({
-  isOrganizer,
-  isConfirmed,
-  onConfirm,
-  onRevert,
-}: {
-  isOrganizer: boolean
-  isConfirmed: boolean
-  onConfirm: () => void
-  onRevert: () => void
-}) {
-  if (!isOrganizer) return null
-
-  return (
-    <div className="mt-3.5 pt-3 border-t border-slate-100">
-      {!isConfirmed ? (
-        <button
-          type="button"
-          data-testid="confirm-pin-button"
-          onClick={onConfirm}
-          className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition"
-        >
-          <span>★</span>
-          <span>Confirm Spot</span>
-        </button>
-      ) : (
-        <button
-          type="button"
-          data-testid="revert-pin-button"
-          onClick={onRevert}
-          className="w-full flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 border border-slate-300 transition"
-        >
-          <span>↺</span>
-          <span>Revert to Proposed</span>
-        </button>
-      )}
     </div>
   )
 }
@@ -205,11 +126,140 @@ function PinCommentsSection({
   )
 }
 
-/**
- * @brief In-place pin details, voting, edit, delete, and confirmation card rendered over the map workspace.
- * @param props Component properties containing target pin and callbacks.
- */
-export function PinVoteCard({
+function PinVoteCardHeader({
+  pin,
+  isConfirmed,
+  onClose,
+}: {
+  pin: Pin
+  isConfirmed: boolean
+  onClose?: () => void
+}) {
+  const categoryColor = getCategoryColor(pin.category)
+
+  return (
+    <ModalHeader
+      title={
+        <span className="flex min-w-0 items-center gap-2">
+          <span data-testid="pin-name" title={pin.name} className="truncate">
+            {pin.name}
+          </span>
+          {isConfirmed && (
+            <span
+              data-testid="pin-confirmed-badge"
+              role="img"
+              aria-label="Confirmed"
+              title="Confirmed"
+              className="inline-flex shrink-0 text-emerald-400"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+            </span>
+          )}
+        </span>
+      }
+      description={getCategoryLabel(pin.category)}
+      icon={
+        <span
+          aria-hidden="true"
+          data-testid="pin-category-icon"
+          className="flex h-6 w-6 items-center justify-center rounded-full text-sm"
+          style={{ backgroundColor: categoryColor }}
+        >
+          {getCategoryIcon(pin.category)}
+        </span>
+      }
+      iconBordered={false}
+      onClose={onClose ?? (() => {})}
+      closeLabel="Close pin card"
+      closeTestId="close-pin-card"
+    />
+  )
+}
+
+function PinVoteCardFooter({
+  canEdit,
+  canDelete,
+  isOrganizer,
+  isConfirmed,
+  onEdit,
+  onDelete,
+  onConfirm,
+  onRevert,
+}: {
+  canEdit: boolean
+  canDelete: boolean
+  isOrganizer: boolean
+  isConfirmed: boolean
+  onEdit: () => void
+  onDelete: () => void
+  onConfirm: () => void
+  onRevert: () => void
+}) {
+  const hasActions = canEdit || canDelete || isOrganizer
+  if (!hasActions) return null
+
+  return (
+    <ModalFooter className="flex-wrap">
+      {isOrganizer && (
+        <div className="mr-auto flex items-center gap-2">
+          {!isConfirmed ? (
+            <button
+              type="button"
+              data-testid="confirm-pin-button"
+              onClick={onConfirm}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-400/30 text-emerald-400 transition-colors hover:bg-emerald-400/10 hover:text-emerald-300"
+              title="Confirm spot"
+              aria-label="Confirm spot"
+            >
+              <Check className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-testid="revert-pin-button"
+              onClick={onRevert}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+              title="Revert to proposed"
+              aria-label="Revert to proposed"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      )}
+      {(canEdit || canDelete) && (
+        <div className="ml-auto flex items-center gap-2">
+          {canEdit && (
+            <button
+              type="button"
+              data-testid="edit-pin-button"
+              onClick={onEdit}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+              title="Edit pin details"
+            >
+              <Edit2 className="h-3.5 w-3.5" />
+              <span>Edit</span>
+            </button>
+          )}
+          {canDelete && (
+            <button
+              type="button"
+              data-testid="delete-pin-button"
+              onClick={onDelete}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/20"
+              title="Delete pin"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Delete</span>
+            </button>
+          )}
+        </div>
+      )}
+    </ModalFooter>
+  )
+}
+
+function PinVoteCardBody({
   pin,
   currentUserEmail = 'member@planit.app',
   currentUserId,
@@ -222,7 +272,7 @@ export function PinVoteCard({
   onAddComment,
   onDeleteComment,
   onClose,
-}: PinVoteCardProps) {
+}: PinVoteCardBodyProps) {
   const [prevPin, setPrevPin] = useState<Pin>(pin)
   const [currentPin, setCurrentPin] = useState<Pin>(pin)
 
@@ -279,141 +329,104 @@ export function PinVoteCard({
     onConfirmToggle?.(updated)
   }
 
-  const categoryColor = getCategoryColor(currentPin.category)
-
   return (
-    <div
-      data-testid="pin-vote-card"
-      className="absolute bottom-6 left-6 z-[850] w-80 max-w-[calc(100vw-3rem)] rounded-2xl bg-white/95 p-5 shadow-2xl backdrop-blur-md border border-slate-200 transition-all text-slate-900"
-    >
-      {/* Header */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-            <span
-              aria-hidden="true"
-              data-testid="pin-category-icon"
-              className="flex h-5 w-5 items-center justify-center rounded-full text-[11px]"
-              style={{ backgroundColor: categoryColor }}
-            >
-              {getCategoryIcon(currentPin.category)}
-            </span>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              {getCategoryLabel(currentPin.category)}
-            </span>
+    <>
+      <PinVoteCardHeader pin={currentPin} isConfirmed={isConfirmed} onClose={onClose} />
 
-            {isConfirmed && (
-              <span
-                data-testid="pin-confirmed-badge"
-                className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 border border-amber-300"
-              >
-                ★ Confirmed Spot
-              </span>
-            )}
+      <ModalContent className="space-y-4 overflow-y-auto px-5 py-4">
+        {currentPin.date && (
+          <div
+            data-testid="pin-date-badge"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-slate-300"
+          >
+            <span>📅</span>
+            <span>{currentPin.date}</span>
           </div>
-          <h3
-            data-testid="pin-name"
-            className="text-base font-bold text-slate-900 truncate"
-            title={currentPin.name}
-          >
-            {currentPin.name}
-          </h3>
-        </div>
-
-        {onClose && (
-          <button
-            type="button"
-            data-testid="close-pin-card"
-            onClick={onClose}
-            className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
-            aria-label="Close pin card"
-          >
-            ✕
-          </button>
         )}
-      </div>
 
-      {/* Date badge if pin is scoped to a specific date */}
-      {currentPin.date && (
-        <div
-          data-testid="pin-date-badge"
-          className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700"
-        >
-          <span>📅</span>
-          <span>{currentPin.date}</span>
-        </div>
-      )}
+        {currentPin.description && (
+          <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-300">
+            {currentPin.description}
+          </p>
+        )}
 
-      {currentPin.description && (
-        <p className="mt-2 text-xs text-slate-600 leading-relaxed line-clamp-2">
-          {currentPin.description}
-        </p>
-      )}
+        <PinVoteSection
+          voteCount={voteCount}
+          voters={voters}
+          isConfirmed={isConfirmed}
+          userHasVoted={userHasVoted}
+          onToggleVote={handleToggleVote}
+        />
 
-      {/* Voting Section */}
-      <PinVoteSection
-        voteCount={voteCount}
-        voters={voters}
-        isConfirmed={isConfirmed}
-        userHasVoted={userHasVoted}
-        onToggleVote={handleToggleVote}
-      />
-
-      {/* Linked Expenses */}
-      {expenses.length > 0 && (
-        <div
-          data-testid="pin-expenses-section"
-          className="mt-4 pt-3.5 border-t border-slate-100"
-        >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-slate-800">Expenses</span>
-            <span
-              data-testid="pin-expenses-total"
-              className="text-xs font-bold text-slate-900"
-            >
-              Total: {formatCents(getEventExpensesTotalCents(expenses))}
-            </span>
-          </div>
-          <ul className="space-y-1">
-            {expenses.map((expense) => (
-              <li
-                key={expense.id}
-                data-testid={`pin-expense-${expense.id}`}
-                className="flex items-center justify-between text-xs text-slate-600"
+        {expenses.length > 0 && (
+          <div
+            data-testid="pin-expenses-section"
+            className="rounded-xl border border-white/10 bg-white/[0.03] p-4"
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-200">Expenses</span>
+              <span
+                data-testid="pin-expenses-total"
+                className="text-xs font-bold text-white"
               >
-                <span className="truncate pr-2">{expense.description}</span>
-                <span className="font-medium text-slate-800 shrink-0">
-                  {formatCents(expense.amountCents)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+                Total: {formatCents(getEventExpensesTotalCents(expenses))}
+              </span>
+            </div>
+            <ul className="space-y-1">
+              {expenses.map((expense) => (
+                <li
+                  key={expense.id}
+                  data-testid={`pin-expense-${expense.id}`}
+                  className="flex items-center justify-between text-xs text-slate-300"
+                >
+                  <span className="truncate pr-2">{expense.description}</span>
+                  <span className="shrink-0 font-medium text-slate-100">
+                    {formatCents(expense.amountCents)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
-      {/* Discussion under the pin */}
-      <PinCommentsSection
-        pin={currentPin}
-        currentUserId={currentUserId}
-        onAddComment={onAddComment}
-        onDeleteComment={onDeleteComment}
-      />
+        <PinCommentsSection
+          pin={currentPin}
+          currentUserId={currentUserId}
+          onAddComment={onAddComment}
+          onDeleteComment={onDeleteComment}
+        />
+      </ModalContent>
 
-      {/* Edit and Delete Actions */}
-      <PinActionButtons
+      <PinVoteCardFooter
         canEdit={canEdit}
         canDelete={canDelete}
-        onEdit={() => onEdit?.(currentPin)}
-        onDelete={() => onDelete?.(currentPin.id)}
-      />
-
-      {/* Organizer Action: Confirm or Revert Pin */}
-      <PinConfirmButton
         isOrganizer={isOrganizer}
         isConfirmed={isConfirmed}
+        onEdit={() => onEdit?.(currentPin)}
+        onDelete={() => onDelete?.(currentPin.id)}
         onConfirm={handleConfirm}
         onRevert={handleRevert}
       />
-    </div>
+    </>
+  )
+}
+
+/**
+ * @brief Modal for spot details, voting, edit, delete, and confirmation actions rendered over the map workspace.
+ * @param props Component properties containing target pin and callbacks.
+ */
+export function PinVoteCard(props: PinVoteCardProps) {
+  const { pin, onClose } = props
+
+  return (
+    <Modal
+      isOpen={Boolean(pin)}
+      onClose={onClose ?? (() => {})}
+      ariaLabel="Spot details"
+      testId="pin-vote-card"
+      size="sm"
+    >
+      {pin && <PinVoteCardBody {...props} pin={pin} />}
+    </Modal>
   )
 }

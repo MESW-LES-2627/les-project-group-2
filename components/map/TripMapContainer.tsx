@@ -3,13 +3,11 @@
 
 /**
  * @file components/map/TripMapContainer.tsx
- * @brief Simplified full-screen Carto Leaflet map with search bar, user profile badge, in-place pin voting, pin editing/deletion, confirmed spots, and sign out.
+ * @brief Simplified full-screen Carto Leaflet map with search bar, user profile badge, in-place pin voting, pin editing/deletion, and confirmed spots.
  */
 
 import { useState, useCallback, useMemo, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
-import { LogOut } from 'lucide-react'
-import { logout } from '@/app/entry/actions/auth'
 import { SearchBar } from './SearchBar'
 import { TripsCard } from './TripsCard'
 import { ConfirmedSpotsCard } from './ConfirmedSpotsCard'
@@ -96,7 +94,7 @@ function MapHeader({
         />
       </div>
 
-      {/* Right: User Profile Button, Notifications & Sign Out */}
+      {/* Right: User Profile Button & Notifications */}
       <div className="pointer-events-auto order-1 flex shrink-0 items-center gap-2 lg:order-3">
         {showNotifications && <NotificationBell variant="dark" />}
         {displayName && (
@@ -104,7 +102,7 @@ function MapHeader({
             type="button"
             onClick={onToggleProfile}
             aria-expanded={isProfileOpen}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-900/85 hover:bg-slate-800 text-white text-xs font-semibold border border-white/10 shadow-lg backdrop-blur-md transition-colors"
+            className="flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-slate-900/95 px-2.5 text-xs font-semibold text-white shadow-2xl backdrop-blur-md transition-colors hover:bg-slate-800"
             title={displayName}
           >
             <span className="relative flex h-6 w-6 shrink-0 overflow-hidden rounded-full border border-white/20 bg-slate-800">
@@ -122,16 +120,6 @@ function MapHeader({
             </span>
           </button>
         )}
-        <form action={async () => { await logout() }}>
-          <button
-            type="submit"
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-slate-900/85 hover:bg-slate-800 text-white text-xs font-semibold border border-white/10 shadow-lg backdrop-blur-md transition-colors"
-            title="Sign out"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Sign out</span>
-          </button>
-        </form>
       </div>
     </header>
   )
@@ -177,42 +165,6 @@ function resolveDisplayProfile(
   const displayName = username || currentUserEmail
   return { username, avatarUrl, displayName }
 } 
-
-interface ProfileModalProps {
-  isOpen: boolean
-  onClose: () => void
-  currentUserEmail?: string
-  username?: string
-  avatarUrl?: string | null
-  onUpdate: (params: { username: string; avatarUrl?: string | null }) => void
-}
-
-function ProfileModal({
-  isOpen,
-  onClose,
-  currentUserEmail,
-  username,
-  avatarUrl,
-  onUpdate,
-}: ProfileModalProps) {
-  if (!isOpen) return null
-
-  return (
-    <div className="absolute inset-0 z-[850] flex items-center justify-center p-4 pointer-events-none">
-      <div className="pointer-events-auto">
-        <ProfileCard
-          key={isOpen ? 'open' : 'closed'}
-          isOpen={isOpen}
-          onClose={onClose}
-          currentUserEmail={currentUserEmail}
-          currentUsername={username}
-          currentUserAvatar={avatarUrl}
-          onProfileUpdate={onUpdate}
-        />
-      </div>
-    </div>
-  )
-}
 
 /**
  * @brief Simplified full-screen interactive map with search bar, profile drawer, in-place pin voting, pin editing/deletion, and confirmed spots list.
@@ -434,13 +386,15 @@ export function TripMapContainer(props: TripMapContainerProps) {
    * @brief Handles confirming or unconfirming a pin and persists the change to the trip.
    */
   const handleConfirmToggle = useCallback(
-    (updatedPin: Pin) => {
+    (updatedPin: Pin, options?: { selectPin?: boolean }) => {
       const normalizedPin = updatedPin.isConfirmed
         ? updatedPin
         : { ...updatedPin, itineraryDayId: null, startTime: null, itineraryOrder: null }
       const previousPin = pins.find((p) => p.id === normalizedPin.id)
       setPins((prev) => prev.map((p) => (p.id === normalizedPin.id ? normalizedPin : p)))
-      setSelectedPin(normalizedPin)
+      if (options?.selectPin !== false) {
+        setSelectedPin(normalizedPin)
+      }
 
       if (!shouldPersist) return
 
@@ -571,10 +525,20 @@ export function TripMapContainer(props: TripMapContainerProps) {
   )
 
   /**
-   * @brief Selects a confirmed pin from the confirmed list, flying to it on the map.
+   * @brief Selects a confirmed pin from the confirmed list, closing the list and opening the spot modal.
    */
   const handleSelectConfirmedPin = useCallback((pin: Pin) => {
+    setIsConfirmedSpotsOpen(false)
     setSelectedPin(pin)
+    setFlyToTarget({ lat: pin.lat, lng: pin.lng, zoom: 15 })
+  }, [])
+
+  /**
+   * @brief Focuses a confirmed pin on the map without opening its details modal.
+   */
+  const handleFocusConfirmedPin = useCallback((pin: Pin) => {
+    setIsConfirmedSpotsOpen(false)
+    setSelectedPin(null)
     setFlyToTarget({ lat: pin.lat, lng: pin.lng, zoom: 15 })
   }, [])
 
@@ -641,7 +605,7 @@ export function TripMapContainer(props: TripMapContainerProps) {
    */
   const handleRevertPin = useCallback(
     (pinToRevert: Pin) => {
-      handleConfirmToggle({ ...pinToRevert, isConfirmed: false })
+      handleConfirmToggle({ ...pinToRevert, isConfirmed: false }, { selectPin: false })
     },
     [handleConfirmToggle]
   )
@@ -790,13 +754,14 @@ export function TripMapContainer(props: TripMapContainerProps) {
         onDismiss={() => setPersistenceError(null)}
       />
 
-      {/* Confirmed Spots Card Drawer */}
+      {/* Confirmed Spots Modal */}
       <ConfirmedSpotsCard
         isOpen={isConfirmedSpotsOpen}
         onClose={() => setIsConfirmedSpotsOpen(false)}
         pins={pins}
         isOrganizer={isOrganizer}
         onSelectPin={handleSelectConfirmedPin}
+        onFocusPin={handleFocusConfirmedPin}
         onRevertPin={handleRevertPin}
       />
 
@@ -825,14 +790,14 @@ export function TripMapContainer(props: TripMapContainerProps) {
         }}
       />
 
-      {/* Center Profile Modal Component */}
-      <ProfileModal
+      {/* Profile Modal */}
+      <ProfileCard
         isOpen={isProfileOpen}
         onClose={() => setIsProfileOpen(false)}
         currentUserEmail={currentUserEmail}
-        username={username}
-        avatarUrl={avatarUrl}
-        onUpdate={({ username: newUsername, avatarUrl: newAvatarUrl }) => {
+        currentUsername={username}
+        currentUserAvatar={avatarUrl}
+        onProfileUpdate={({ username: newUsername, avatarUrl: newAvatarUrl }) => {
           setUpdatedUsername(newUsername)
           if (newAvatarUrl !== undefined) {
             setUpdatedAvatarUrl(newAvatarUrl)
@@ -851,23 +816,21 @@ export function TripMapContainer(props: TripMapContainerProps) {
         onPinClick={handlePinClick}
       />
 
-      {/* In-Place Pin Details, Voting, Edit, Delete, and Confirmation Card */}
-      {selectedPin && (
-        <PinVoteCard
-          pin={selectedPin}
-          currentUserEmail={currentUserEmail}
-          currentUserId={currentUserId}
-          isOrganizer={isOrganizer}
-          expenses={getEventExpenses(initialExpenses, selectedPin.id)}
-          onVoteChange={handleVoteChange}
-          onConfirmToggle={handleConfirmToggle}
-          onEdit={(pin) => setEditingPin(pin)}
-          onDelete={handleDeletePin}
-          onAddComment={handleAddComment}
-          onDeleteComment={handleDeleteComment}
-          onClose={() => setSelectedPin(null)}
-        />
-      )}
+      {/* Spot Details, Voting, Edit, Delete, and Confirmation Modal */}
+      <PinVoteCard
+        pin={selectedPin}
+        currentUserEmail={currentUserEmail}
+        currentUserId={currentUserId}
+        isOrganizer={isOrganizer}
+        expenses={selectedPin ? getEventExpenses(initialExpenses, selectedPin.id) : []}
+        onVoteChange={handleVoteChange}
+        onConfirmToggle={handleConfirmToggle}
+        onEdit={(pin) => setEditingPin(pin)}
+        onDelete={handleDeletePin}
+        onAddComment={handleAddComment}
+        onDeleteComment={handleDeleteComment}
+        onClose={() => setSelectedPin(null)}
+      />
 
       {/* Legend and category filter controls */}
       <CategoryLegend
@@ -877,23 +840,20 @@ export function TripMapContainer(props: TripMapContainerProps) {
       />
 
       {/* New Pin Modal Dialog: the category is mandatory */}
-      {pendingPin && (
-        <NewPinModal
-          draft={pendingPin}
-          onCreate={handleCreatePin}
-          onCancel={() => setPendingPin(null)}
-        />
-      )}
+      <NewPinModal
+        isOpen={Boolean(pendingPin)}
+        draft={pendingPin}
+        onCreate={handleCreatePin}
+        onClose={() => setPendingPin(null)}
+      />
 
       {/* Edit Pin Modal Dialog */}
-      {editingPin && (
-        <EditPinModal
-          isOpen={Boolean(editingPin)}
-          pin={editingPin}
-          onSave={handleSavePinEdit}
-          onClose={() => setEditingPin(null)}
-        />
-      )}
+      <EditPinModal
+        isOpen={Boolean(editingPin)}
+        pin={editingPin}
+        onSave={handleSavePinEdit}
+        onClose={() => setEditingPin(null)}
+      />
     </div>
   )
 }
