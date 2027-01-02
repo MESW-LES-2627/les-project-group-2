@@ -24,7 +24,7 @@ test.describe('US-3.2: In-Place Pin Voting', () => {
     await page.goto('/trips/trip-302/map')
     await expect(page.locator('.leaflet-container')).toBeVisible()
 
-    await page.getByTitle('Belém Tower').click({ force: true })
+    await page.getByTitle('Belém Tower').click()
     await expect(page.getByTestId('pin-vote-card')).toBeVisible()
 
     const voteButton = page.getByTestId('vote-pin-button')
@@ -46,7 +46,7 @@ test.describe('US-3.2: In-Place Pin Voting', () => {
     await page.goto('/trips/trip-302/map')
     await expect(page.locator('.leaflet-container')).toBeVisible()
 
-    await page.getByTitle('Belém Tower').click({ force: true })
+    await page.getByTitle('Belém Tower').click()
     await page.getByTestId('vote-pin-button').click()
 
     await expect(page.getByTestId('pin-vote-count')).toHaveText('1 vote')
@@ -71,7 +71,7 @@ test.describe('US-3.2: In-Place Pin Voting', () => {
     await page.goto('/trips/trip-302/map')
     await expect(page.locator('.leaflet-container')).toBeVisible()
 
-    await page.getByTitle('Belém Tower').click({ force: true })
+    await page.getByTitle('Belém Tower').click()
     await expect(page.getByTestId('pin-date-badge')).toContainText('2026-11-15')
     await page.getByTestId('vote-pin-button').click()
     await expect(page.getByTestId('pin-vote-count')).toHaveText('1 vote')
