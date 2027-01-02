@@ -65,7 +65,7 @@ describe('image_lib', () => {
       formData.append('file', largeFile)
 
       const res = await savePicture(formData, 'user123', 'profile_pics')
-      expect(res).toEqual({ error: 'Máx. 15MB' })
+      expect(res).toEqual({ error: 'Max. 15MB' })
     })
 
     it('returns error when sharp conversion fails', async () => {

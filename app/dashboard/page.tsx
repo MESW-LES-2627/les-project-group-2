@@ -17,7 +17,7 @@ export default function Dashboard() {
     <Suspense
       fallback={
         <div className="w-screen h-screen flex items-center justify-center bg-slate-950 text-white text-sm">
-          A carregar mapa...
+          Loading map...
         </div>
       }
     >

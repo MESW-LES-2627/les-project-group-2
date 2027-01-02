@@ -66,7 +66,7 @@ function ProfileAvatar({
           />
           <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100">
             <Camera className="h-6 w-6 text-sky-300" />
-            <span className="mt-1 text-[11px] font-medium">Trocar foto</span>
+            <span className="mt-1 text-[11px] font-medium">Change photo</span>
           </div>
         </div>
         <input
