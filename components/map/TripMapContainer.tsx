@@ -190,20 +190,6 @@ function isPersistentTrip(tripId: string): boolean {
   return Boolean(tripId && tripId !== 'default')
 }
 
-function getProfileModalKey(isOpen: boolean): string {
-  return isOpen ? 'profile-open' : 'profile-closed'
-}
-
-function getNewPinModalKey(draft: NewPinDraft | null): string {
-  if (!draft) return 'new-pin-closed'
-  return `${draft.name}:${draft.lat}:${draft.lng}`
-}
-
-function getEditPinModalKey(pin: Pin | null): string {
-  if (!pin) return 'edit-pin-closed'
-  return `${pin.id}:${pin.name}:${pin.lat}:${pin.lng}`
-}
-
 /**
  * @brief Main container for the interactive trip map.
  * @param props Component properties.
@@ -805,7 +791,6 @@ export function TripMapContainer(props: TripMapContainerProps) {
 
       {/* Profile Modal */}
       <ProfileCard
-        key={getProfileModalKey(isProfileOpen)}
         isOpen={isProfileOpen}
         onClose={() => setIsProfileOpen(false)}
         currentUserEmail={currentUserEmail}
@@ -857,7 +842,6 @@ export function TripMapContainer(props: TripMapContainerProps) {
 
       {/* New Pin Modal Dialog: the category is mandatory */}
       <NewPinModal
-        key={getNewPinModalKey(pendingPin)}
         isOpen={Boolean(pendingPin)}
         draft={pendingPin}
         onCreate={handleCreatePin}
@@ -866,7 +850,6 @@ export function TripMapContainer(props: TripMapContainerProps) {
 
       {/* Edit Pin Modal Dialog */}
       <EditPinModal
-        key={getEditPinModalKey(editingPin)}
         isOpen={Boolean(editingPin)}
         pin={editingPin}
         onSave={handleSavePinEdit}

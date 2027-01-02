@@ -7,9 +7,14 @@
  */
 
 import React, { useState, useRef } from 'react'
-import { User, Camera, X } from 'lucide-react'
+import { User, Camera } from 'lucide-react'
 import { updateProfile, softDeleteAccount } from '@/app/profile/actions'
-import { Modal } from '@/components/ui/Modal'
+import {
+  Modal,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+} from '@/components/ui/Modal'
 
 export interface ProfileCardProps {
   isOpen: boolean
@@ -125,7 +130,7 @@ function ProfileNameSection({
             value={name}
             onChange={onNameChange}
             placeholder="Enter your name"
-            className={`w-full rounded-xl border bg-slate-900/60 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-slate-500 outline-none transition ${borderClass}`}
+            className={`w-full rounded-lg border bg-white/[0.03] py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-slate-500 outline-none transition ${borderClass}`}
           />
         </div>
       </div>
@@ -164,39 +169,35 @@ function ProfileActions({
 }: ProfileActionsProps) {
   if (isEditing) {
     return (
-      <div className="mt-6 w-full">
-        <button
-          type="button"
-          onClick={onSave}
-          disabled={!canSave}
-          className="w-full rounded-xl bg-sky-600/90 py-2.5 text-xs font-semibold text-white shadow-lg transition hover:bg-sky-500/90 disabled:opacity-50"
-        >
-          {isSaving ? 'Saving...' : 'Save'}
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={onSave}
+        disabled={!canSave}
+        className="rounded-lg bg-sky-600 px-4 py-2 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-sky-500 disabled:opacity-50"
+      >
+        {isSaving ? 'Saving...' : 'Save'}
+      </button>
     )
   }
 
   return (
-    <div className="mt-6 w-full">
-      <div className="flex w-full gap-3">
-        <button
-          type="button"
-          onClick={onDelete}
-          disabled={isDeleting}
-          className="flex-1 rounded-xl bg-red-600/80 py-2.5 px-2 text-xs font-semibold text-white shadow-lg transition hover:bg-red-500/80 disabled:opacity-50"
-        >
-          {isDeleting ? 'Deleting' : 'Delete account'}
-        </button>
-        <button
-          type="button"
-          onClick={onStartEditing}
-          className="flex-1 rounded-xl bg-slate-700/80 py-2.5 text-xs font-semibold text-white shadow-lg transition hover:bg-slate-600/80"
-        >
-          Edit
-        </button>
-      </div>
-    </div>
+    <>
+      <button
+        type="button"
+        onClick={onDelete}
+        disabled={isDeleting}
+        className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-2 text-xs font-semibold text-red-300 transition-colors hover:bg-red-500/20 disabled:opacity-50"
+      >
+        {isDeleting ? 'Deleting' : 'Delete account'}
+      </button>
+      <button
+        type="button"
+        onClick={onStartEditing}
+        className="rounded-lg border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.06] hover:text-white"
+      >
+        Edit
+      </button>
+    </>
   )
 }
 
@@ -234,14 +235,15 @@ async function executeProfileSave(
   }
 }
 
-export function ProfileCard({
-  isOpen,
+type ProfileModalBodyProps = Omit<ProfileCardProps, 'isOpen'>
+
+function ProfileModalBody({
   onClose,
   currentUserEmail,
   currentUsername,
   currentUserAvatar,
   onProfileUpdate,
-}: ProfileCardProps) {
+}: ProfileModalBodyProps) {
   const [isEditing, setIsEditing] = useState(false)
   const [name, setName] = useState(currentUsername || '')
   const [nameError, setNameError] = useState<string | null>(null)
@@ -313,54 +315,78 @@ export function ProfileCard({
   const currentAvatarSrc = resolveAvatarSrc(previewUrl, currentUserAvatar)
 
   return (
+    <>
+      <ModalHeader
+        title="Profile"
+        description="Manage your account details"
+        icon={<User className="h-5 w-5" />}
+        onClose={onClose}
+        closeLabel="Close profile"
+      />
+
+      <ModalContent className="flex flex-col items-center overflow-y-auto px-5 py-5 text-center">
+        <div className="flex w-full flex-col items-center rounded-xl border border-white/10 bg-white/[0.03] px-5 py-6">
+          {/* Profile Picture Large in the Center */}
+          <ProfileAvatar
+            isEditing={isEditing}
+            avatarSrc={currentAvatarSrc}
+            name={name}
+            fileInputRef={fileInputRef}
+            onFileChange={handleFileChange}
+          />
+
+          {/* Name area */}
+          <ProfileNameSection
+            isEditing={isEditing}
+            name={name}
+            nameError={nameError}
+            currentUserEmail={currentUserEmail}
+            onNameChange={handleNameChange}
+          />
+        </div>
+
+        {/* Feedback message */}
+        {serverError && (
+          <p className="mt-3 text-xs text-red-400">{serverError}</p>
+        )}
+      </ModalContent>
+
+      <ModalFooter>
+        <ProfileActions
+          isEditing={isEditing}
+          isSaving={isSaving}
+          isDeleting={isDeleting}
+          canSave={!isSaving && Boolean(name.trim())}
+          onSave={handleSave}
+          onDelete={handleDeleteAccount}
+          onStartEditing={() => setIsEditing(true)}
+        />
+      </ModalFooter>
+    </>
+  )
+}
+
+export function ProfileCard({
+  isOpen,
+  onClose,
+  currentUserEmail,
+  currentUsername,
+  currentUserAvatar,
+  onProfileUpdate,
+}: ProfileCardProps) {
+  return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       ariaLabel="Profile"
-      panelClassName="relative flex w-full max-w-sm flex-col items-center rounded-2xl border border-white/15 bg-slate-800/90 p-8 text-center text-white shadow-2xl backdrop-blur-md sm:max-w-md animate-in fade-in zoom-in-95 duration-150"
+      size="sm"
     >
-      {/* Close button */}
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Close profile"
-        className="absolute top-4 right-4 rounded-full p-1.5 text-slate-400 hover:text-white hover:bg-slate-700/60 transition"
-      >
-        <X className="h-4 w-4" />
-      </button>
-
-      {/* Profile Picture Large in the Center */}
-      <ProfileAvatar
-        isEditing={isEditing}
-        avatarSrc={currentAvatarSrc}
-        name={name}
-        fileInputRef={fileInputRef}
-        onFileChange={handleFileChange}
-      />
-
-      {/* Name area */}
-      <ProfileNameSection
-        isEditing={isEditing}
-        name={name}
-        nameError={nameError}
+      <ProfileModalBody
+        onClose={onClose}
         currentUserEmail={currentUserEmail}
-        onNameChange={handleNameChange}
-      />
-
-      {/* Feedback message */}
-      {serverError && (
-        <p className="mt-3 text-xs text-red-400">{serverError}</p>
-      )}
-
-      {/* Bottom Buttons */}
-      <ProfileActions
-        isEditing={isEditing}
-        isSaving={isSaving}
-        isDeleting={isDeleting}
-        canSave={!isSaving && Boolean(name.trim())}
-        onSave={handleSave}
-        onDelete={handleDeleteAccount}
-        onStartEditing={() => setIsEditing(true)}
+        currentUsername={currentUsername}
+        currentUserAvatar={currentUserAvatar}
+        onProfileUpdate={onProfileUpdate}
       />
     </Modal>
   )

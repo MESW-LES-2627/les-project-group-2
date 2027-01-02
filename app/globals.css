@@ -41,6 +41,72 @@ body {
   border-top-color: rgba(15, 23, 42, 0.95) !important;
 }
 
+/* Modal open and close animations */
+@keyframes modal-backdrop-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-backdrop-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modal-panel-exit {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+
+.modal-backdrop-enter {
+  animation: modal-backdrop-enter 180ms ease-in-out both;
+}
+
+.modal-backdrop-exit {
+  animation: modal-backdrop-exit 180ms ease-in-out both;
+}
+
+.modal-panel-enter {
+  animation: modal-panel-enter 180ms ease-in-out both;
+}
+
+.modal-panel-exit {
+  animation: modal-panel-exit 180ms ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop-enter,
+  .modal-backdrop-exit,
+  .modal-panel-enter,
+  .modal-panel-exit {
+    animation-duration: 1ms;
+  }
+}
+
 /* Subtle scrollbar for the floating trips panel */
 @supports selector(::-webkit-scrollbar) {
   .trips-panel-scroll::-webkit-scrollbar {

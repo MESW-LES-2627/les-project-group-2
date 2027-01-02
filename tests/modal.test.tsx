@@ -5,8 +5,13 @@
 
 import React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { Modal } from '@/components/ui/Modal'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  Modal,
+  ModalContent,
+  ModalFooter,
+  ModalHeader,
+} from '@/components/ui/Modal'
 
 describe('Modal', () => {
   afterEach(() => {
@@ -59,6 +64,80 @@ describe('Modal', () => {
 
     fireEvent.click(screen.getByTestId('test-modal-backdrop'))
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('renders shared header, content, and footer sections', () => {
+    const onClose = vi.fn()
+    render(
+      <Modal isOpen onClose={onClose} ariaLabel="Sectioned modal" testId="sectioned-modal">
+        <ModalHeader
+          title="Sectioned modal"
+          description="Shared modal structure"
+          icon={<span aria-hidden="true">Icon</span>}
+          badge={<span>Badge</span>}
+          actions={<button type="button">Action</button>}
+          onClose={onClose}
+          closeLabel="Dismiss sectioned modal"
+          closeTestId="close-sectioned-modal"
+        />
+        <ModalContent>
+          <p>Modal body</p>
+        </ModalContent>
+        <ModalFooter>
+          <button type="button">Confirm</button>
+        </ModalFooter>
+      </Modal>
+    )
+
+    expect(screen.getByRole('heading', { name: 'Sectioned modal' })).toBeTruthy()
+    expect(screen.getByText('Shared modal structure')).toBeTruthy()
+    expect(screen.getByText('Badge')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Action' })).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: 'Dismiss sectioned modal' }).getAttribute('data-testid')
+    ).toBe('close-sectioned-modal')
+    expect(screen.getByText('Modal body').parentElement?.className).toContain('modal-content')
+    expect(screen.getByText('Modal body').parentElement?.className).toContain('trips-panel-scroll')
+    expect(screen.getByRole('button', { name: 'Confirm' }).parentElement?.className).toContain(
+      'modal-footer'
+    )
+
+    fireEvent.click(screen.getByTestId('close-sectioned-modal'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('plays enter and exit animations while preserving closing content until unmount', async () => {
+    const onClose = vi.fn()
+    const { rerender } = render(
+      <Modal isOpen onClose={onClose} ariaLabel="Animated modal" testId="animated-modal">
+        <p>Initial content</p>
+      </Modal>
+    )
+
+    const backdrop = screen.getByTestId('animated-modal-backdrop')
+    const panel = screen.getByTestId('animated-modal')
+    expect(backdrop.getAttribute('data-state')).toBe('open')
+    expect(backdrop.className).toContain('modal-backdrop-enter')
+    expect(panel.className).toContain('modal-panel-enter')
+
+    rerender(
+      <Modal isOpen={false} onClose={onClose} ariaLabel="Animated modal" testId="animated-modal">
+        <p>Replacement content</p>
+      </Modal>
+    )
+
+    const closingBackdrop = screen.getByTestId('animated-modal-backdrop')
+    const closingPanel = screen.getByTestId('animated-modal')
+    expect(closingBackdrop.getAttribute('data-state')).toBe('closing')
+    expect(closingBackdrop.getAttribute('aria-hidden')).toBe('true')
+    expect(closingBackdrop.className).toContain('modal-backdrop-exit')
+    expect(closingPanel.className).toContain('modal-panel-exit')
+    expect(screen.getByText('Initial content')).toBeTruthy()
+    expect(screen.queryByText('Replacement content')).toBeNull()
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('animated-modal')).toBeNull()
+    })
   })
 
   it('closes on Escape while open and cleans up the listener when closed', () => {

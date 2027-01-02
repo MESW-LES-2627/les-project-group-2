@@ -124,7 +124,9 @@ describe('US-3.4 Acceptance Tests: Categorize Pins', () => {
     expect((await screen.findByTestId('marker-pin-created')).getAttribute('data-category')).toBe(
       'meeting_point'
     )
-    expect(screen.queryByTestId('new-pin-modal')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('new-pin-modal')).toBeNull()
+    })
   })
 
   it('AC1: cancelling the new pin dialog creates nothing', async () => {
@@ -133,7 +135,9 @@ describe('US-3.4 Acceptance Tests: Categorize Pins', () => {
     fireEvent.click(await screen.findByTestId('trigger-map-click'))
     fireEvent.click(screen.getByTestId('cancel-new-pin-button'))
 
-    expect(screen.queryByTestId('new-pin-modal')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('new-pin-modal')).toBeNull()
+    })
     expect(createPinAction).not.toHaveBeenCalled()
   })
 

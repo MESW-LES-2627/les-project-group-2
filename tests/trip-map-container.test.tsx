@@ -257,19 +257,23 @@ describe('TripMapContainer Unit Tests', () => {
 
     // Click pin inside ItineraryModal to fly to it and close modal
     fireEvent.click(within(day1).getByRole('button', { name: 'Belém Tower' }))
-    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    })
 
     // Reopen and close via close button
     fireEvent.click(screen.getByTestId('toggle-itinerary-button'))
     fireEvent.click(screen.getByTestId('close-itinerary-modal'))
-    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    })
 
     // Revert pin from ConfirmedSpotsCard
     fireEvent.click(screen.getByTestId('revert-pin-from-list-pin-confirmed'))
     expect(screen.getByTestId('toggle-confirmed-spots-button').textContent).toContain('Confirmed (0)')
   })
 
-  it('centers the map on an event selected from the timeline', () => {
+  it('centers the map on an event selected from the timeline', async () => {
     const eventPin: Pin = {
       ...testPins[0],
       id: 'timeline-pin',
@@ -292,7 +296,9 @@ describe('TripMapContainer Unit Tests', () => {
     fireEvent.click(screen.getByTestId('timeline-view-button'))
     fireEvent.click(screen.getByTestId('timeline-event-name-timeline-pin'))
 
-    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    })
     expect(capturedMapProps?.flyToTarget).toEqual({
       lat: eventPin.lat,
       lng: eventPin.lng,
@@ -339,7 +345,9 @@ describe('TripMapContainer Unit Tests', () => {
     fireEvent.click(screen.getByTestId('toggle-itinerary-button'))
     fireEvent.click(screen.getByTestId('view-day-spots-day-1'))
 
-    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    })
     expect(capturedMapProps?.pins.map((p) => p.id)).toEqual(['pin-day1'])
     expect(capturedMapProps?.fitBoundsTarget).toEqual([[38.6916, -9.216]])
 
@@ -359,7 +367,9 @@ describe('TripMapContainer Unit Tests', () => {
     const unassignedCol = screen.getByTestId('itinerary-column-unassigned')
     fireEvent.click(within(unassignedCol).getByTestId('view-all-days-button'))
 
-    expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    await waitFor(() => {
+      expect(screen.queryByTestId('itinerary-modal')).toBeNull()
+    })
     expect(capturedMapProps?.pins).toHaveLength(3)
   })
 })
