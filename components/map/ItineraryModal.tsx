@@ -20,6 +20,7 @@ import {
   sortDayPins,
 } from '@/services/itinerary-order'
 import { CalendarDays, Clock, GripVertical, Lock, X } from 'lucide-react'
+import { Modal } from '@/components/ui/Modal'
 
 interface ItineraryModalProps {
   isOpen: boolean
@@ -440,8 +441,6 @@ export function ItineraryModal({
   const [dragOverTarget, setDragOverTarget] = useState<string | null>(null)
   const [dragOverPinId, setDragOverPinId] = useState<string | null>(null)
 
-  if (!isOpen) return null
-
   const { confirmedPins, validDayIds, unassignedPins, pinsByDay } = partitionConfirmedPins(
     pins,
     itineraryDays
@@ -550,14 +549,13 @@ export function ItineraryModal({
   }
 
   return (
-    <div
-      data-testid="itinerary-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Trip Itinerary"
-      className="fixed inset-0 z-[900] flex items-center justify-center bg-slate-950/75 p-4 sm:p-6 backdrop-blur-sm"
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Trip Itinerary"
+      testId="itinerary-modal"
+      panelClassName="flex h-[85vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900/95 text-white shadow-2xl backdrop-blur-xl"
     >
-      <div className="flex h-[85vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900/95 text-white shadow-2xl backdrop-blur-xl">
         <ItineraryModalHeader
           activeView={activeView}
           isOrganizer={isOrganizer}
@@ -715,7 +713,6 @@ export function ItineraryModal({
           </div>
           </div>
         )}
-      </div>
-    </div>
+    </Modal>
   )
 }

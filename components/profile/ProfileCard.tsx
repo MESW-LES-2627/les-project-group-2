@@ -9,6 +9,7 @@
 import React, { useState, useRef } from 'react'
 import { User, Camera, X } from 'lucide-react'
 import { updateProfile, softDeleteAccount } from '@/app/profile/actions'
+import { Modal } from '@/components/ui/Modal'
 
 export interface ProfileCardProps {
   isOpen: boolean
@@ -252,8 +253,6 @@ export function ProfileCard({
 
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  if (!isOpen) return null
-
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value
     setName(val)
@@ -314,11 +313,11 @@ export function ProfileCard({
   const currentAvatarSrc = resolveAvatarSrc(previewUrl, currentUserAvatar)
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Profile"
-      className="relative w-full max-w-sm rounded-2xl bg-slate-800/90 p-8 shadow-2xl backdrop-blur-md border border-white/15 sm:max-w-md flex flex-col items-center text-center animate-in fade-in zoom-in-95 duration-150"
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Profile"
+      panelClassName="relative flex w-full max-w-sm flex-col items-center rounded-2xl border border-white/15 bg-slate-800/90 p-8 text-center text-white shadow-2xl backdrop-blur-md sm:max-w-md animate-in fade-in zoom-in-95 duration-150"
     >
       {/* Close button */}
       <button
@@ -363,6 +362,6 @@ export function ProfileCard({
         onDelete={handleDeleteAccount}
         onStartEditing={() => setIsEditing(true)}
       />
-    </div>
+    </Modal>
   )
 }

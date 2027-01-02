@@ -2,7 +2,7 @@
 
 /**
  * @file components/map/ConfirmedSpotsCard.tsx
- * @brief Modal card displaying the list of confirmed trip spots for the official itinerary.
+ * @brief Centered modal displaying the list of confirmed trip spots for the official itinerary.
  */
 
 import React from 'react'
@@ -13,6 +13,7 @@ import {
   getCategoryIcon,
 } from '@/types/map'
 import { CheckCircle2, MapPin, X, RotateCcw } from 'lucide-react'
+import { Modal } from '@/components/ui/Modal'
 
 interface ConfirmedSpotsCardProps {
   isOpen: boolean
@@ -24,7 +25,7 @@ interface ConfirmedSpotsCardProps {
 }
 
 /**
- * @brief Confirmed spots drawer displaying committed itinerary pins.
+ * @brief Confirmed spots modal displaying committed itinerary pins.
  * @param props Component properties containing confirmed pins and callbacks.
  */
 export function ConfirmedSpotsCard({
@@ -35,14 +36,15 @@ export function ConfirmedSpotsCard({
   onSelectPin,
   onRevertPin,
 }: ConfirmedSpotsCardProps) {
-  if (!isOpen) return null
-
   const confirmedPins = pins.filter((p) => Boolean(p.isConfirmed))
 
   return (
-    <div
-      data-testid="confirmed-spots-card"
-      className="fixed inset-y-0 right-0 z-[860] w-full max-w-md bg-slate-900/95 border-l border-white/10 text-white shadow-2xl backdrop-blur-xl flex flex-col transition-all"
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabel="Confirmed Spots"
+      testId="confirmed-spots-card"
+      panelClassName="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-slate-900/95 text-white shadow-2xl backdrop-blur-xl"
     >
       {/* Header */}
       <div className="flex items-center justify-between p-5 border-b border-white/10">
@@ -161,6 +163,6 @@ export function ConfirmedSpotsCard({
           })
         )}
       </div>
-    </div>
+    </Modal>
   )
 }

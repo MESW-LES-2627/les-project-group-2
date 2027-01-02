@@ -8,6 +8,7 @@
 import React, { useState } from 'react'
 import { MapPin, X } from 'lucide-react'
 import { PIN_CATEGORIES, type PinCategory } from '@/types/map'
+import { Modal } from '@/components/ui/Modal'
 
 export interface NewPinDraft {
   name: string
@@ -16,9 +17,11 @@ export interface NewPinDraft {
 }
 
 interface NewPinModalProps {
-  draft: NewPinDraft
+  isOpen?: boolean
+  draft: NewPinDraft | null
   onCreate: (name: string, category: PinCategory) => void
-  onCancel: () => void
+  onClose?: () => void
+  onCancel?: () => void
 }
 
 /**
@@ -26,8 +29,16 @@ interface NewPinModalProps {
  * the member must choose one of Stay, Visit, Activity, Food or Meeting Point.
  * @param props Component properties.
  */
-export function NewPinModal({ draft, onCreate, onCancel }: NewPinModalProps) {
-  const [name, setName] = useState(draft.name)
+export function NewPinModal({
+  isOpen,
+  draft,
+  onCreate,
+  onClose,
+  onCancel,
+}: NewPinModalProps) {
+  const isModalOpen = isOpen ?? Boolean(draft)
+  const handleClose = onClose ?? onCancel ?? (() => {})
+  const [name, setName] = useState(draft?.name ?? '')
   const [category, setCategory] = useState<PinCategory | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -48,13 +59,13 @@ export function NewPinModal({ draft, onCreate, onCancel }: NewPinModalProps) {
   }
 
   return (
-    <div
-      data-testid="new-pin-modal"
-      role="dialog"
-      aria-label="New pin"
-      className="fixed inset-0 z-[900] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+    <Modal
+      isOpen={isModalOpen}
+      onClose={handleClose}
+      ariaLabel="New pin"
+      testId="new-pin-modal"
+      panelClassName="relative w-full max-w-md rounded-2xl border border-white/15 bg-slate-900/95 p-6 text-white shadow-2xl"
     >
-      <div className="relative w-full max-w-md rounded-2xl bg-slate-900 border border-white/10 p-6 text-white shadow-2xl">
         <div className="flex items-center justify-between pb-4 border-b border-white/10">
           <div className="flex items-center gap-2">
             <div className="p-2 rounded-xl bg-blue-500/20 text-blue-400">
@@ -69,13 +80,14 @@ export function NewPinModal({ draft, onCreate, onCancel }: NewPinModalProps) {
             type="button"
             data-testid="close-new-pin-modal"
             aria-label="Close"
-            onClick={onCancel}
+            onClick={handleClose}
             className="rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white transition"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
+        {draft && (
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           {error && (
             <div
@@ -147,7 +159,7 @@ export function NewPinModal({ draft, onCreate, onCancel }: NewPinModalProps) {
             <button
               type="button"
               data-testid="cancel-new-pin-button"
-              onClick={onCancel}
+              onClick={handleClose}
               className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-white/5 transition"
             >
               Cancel
@@ -161,7 +173,7 @@ export function NewPinModal({ draft, onCreate, onCancel }: NewPinModalProps) {
             </button>
           </div>
         </form>
-      </div>
-    </div>
+        )}
+    </Modal>
   )
 }

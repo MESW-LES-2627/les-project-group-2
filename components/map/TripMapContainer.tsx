@@ -178,42 +178,6 @@ function resolveDisplayProfile(
   return { username, avatarUrl, displayName }
 } 
 
-interface ProfileModalProps {
-  isOpen: boolean
-  onClose: () => void
-  currentUserEmail?: string
-  username?: string
-  avatarUrl?: string | null
-  onUpdate: (params: { username: string; avatarUrl?: string | null }) => void
-}
-
-function ProfileModal({
-  isOpen,
-  onClose,
-  currentUserEmail,
-  username,
-  avatarUrl,
-  onUpdate,
-}: ProfileModalProps) {
-  if (!isOpen) return null
-
-  return (
-    <div className="absolute inset-0 z-[850] flex items-center justify-center p-4 pointer-events-none">
-      <div className="pointer-events-auto">
-        <ProfileCard
-          key={isOpen ? 'open' : 'closed'}
-          isOpen={isOpen}
-          onClose={onClose}
-          currentUserEmail={currentUserEmail}
-          currentUsername={username}
-          currentUserAvatar={avatarUrl}
-          onProfileUpdate={onUpdate}
-        />
-      </div>
-    </div>
-  )
-}
-
 /**
  * @brief Simplified full-screen interactive map with search bar, profile drawer, in-place pin voting, pin editing/deletion, and confirmed spots list.
  * @param props Component properties.
@@ -224,6 +188,20 @@ function getInitialFitBounds(pins: Pin[]): Array<[number, number]> | null {
 
 function isPersistentTrip(tripId: string): boolean {
   return Boolean(tripId && tripId !== 'default')
+}
+
+function getProfileModalKey(isOpen: boolean): string {
+  return isOpen ? 'profile-open' : 'profile-closed'
+}
+
+function getNewPinModalKey(draft: NewPinDraft | null): string {
+  if (!draft) return 'new-pin-closed'
+  return `${draft.name}:${draft.lat}:${draft.lng}`
+}
+
+function getEditPinModalKey(pin: Pin | null): string {
+  if (!pin) return 'edit-pin-closed'
+  return `${pin.id}:${pin.name}:${pin.lat}:${pin.lng}`
 }
 
 /**
@@ -790,7 +768,7 @@ export function TripMapContainer(props: TripMapContainerProps) {
         onDismiss={() => setPersistenceError(null)}
       />
 
-      {/* Confirmed Spots Card Drawer */}
+      {/* Confirmed Spots Modal */}
       <ConfirmedSpotsCard
         isOpen={isConfirmedSpotsOpen}
         onClose={() => setIsConfirmedSpotsOpen(false)}
@@ -825,14 +803,15 @@ export function TripMapContainer(props: TripMapContainerProps) {
         }}
       />
 
-      {/* Center Profile Modal Component */}
-      <ProfileModal
+      {/* Profile Modal */}
+      <ProfileCard
+        key={getProfileModalKey(isProfileOpen)}
         isOpen={isProfileOpen}
         onClose={() => setIsProfileOpen(false)}
         currentUserEmail={currentUserEmail}
-        username={username}
-        avatarUrl={avatarUrl}
-        onUpdate={({ username: newUsername, avatarUrl: newAvatarUrl }) => {
+        currentUsername={username}
+        currentUserAvatar={avatarUrl}
+        onProfileUpdate={({ username: newUsername, avatarUrl: newAvatarUrl }) => {
           setUpdatedUsername(newUsername)
           if (newAvatarUrl !== undefined) {
             setUpdatedAvatarUrl(newAvatarUrl)
@@ -877,23 +856,22 @@ export function TripMapContainer(props: TripMapContainerProps) {
       />
 
       {/* New Pin Modal Dialog: the category is mandatory */}
-      {pendingPin && (
-        <NewPinModal
-          draft={pendingPin}
-          onCreate={handleCreatePin}
-          onCancel={() => setPendingPin(null)}
-        />
-      )}
+      <NewPinModal
+        key={getNewPinModalKey(pendingPin)}
+        isOpen={Boolean(pendingPin)}
+        draft={pendingPin}
+        onCreate={handleCreatePin}
+        onClose={() => setPendingPin(null)}
+      />
 
       {/* Edit Pin Modal Dialog */}
-      {editingPin && (
-        <EditPinModal
-          isOpen={Boolean(editingPin)}
-          pin={editingPin}
-          onSave={handleSavePinEdit}
-          onClose={() => setEditingPin(null)}
-        />
-      )}
+      <EditPinModal
+        key={getEditPinModalKey(editingPin)}
+        isOpen={Boolean(editingPin)}
+        pin={editingPin}
+        onSave={handleSavePinEdit}
+        onClose={() => setEditingPin(null)}
+      />
     </div>
   )
 }
