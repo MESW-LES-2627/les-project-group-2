@@ -8,6 +8,7 @@ import {
   markNotificationRead,
   type TripNotification,
 } from '@/app/notifications/actions'
+import { MODAL_ANIMATION_MS } from '@/components/ui/Modal'
 
 interface NotificationBellProps {
   variant?: 'dark' | 'light'
@@ -38,6 +39,95 @@ const NOTIFICATION_STYLES = {
   },
 } as const
 
+type PanelPhase = 'open' | 'closing' | 'closed'
+type NotificationStyles = (typeof NOTIFICATION_STYLES)[keyof typeof NOTIFICATION_STYLES]
+
+interface NotificationPanelProps {
+  phase: PanelPhase
+  styles: NotificationStyles
+  notifications: TripNotification[]
+  error: string | null
+  hasMore: boolean
+  isLoadingOlder: boolean
+  pendingId: string | null
+  onNotificationClick: (notification: TripNotification) => void
+  onLoadOlder: () => void
+}
+
+function NotificationPanel({
+  phase,
+  styles,
+  notifications,
+  error,
+  hasMore,
+  isLoadingOlder,
+  pendingId,
+  onNotificationClick,
+  onLoadOlder,
+}: NotificationPanelProps) {
+  if (phase === 'closed') return null
+
+  const isClosing = phase === 'closing'
+
+  return (
+    <section
+      aria-label="Notifications"
+      aria-hidden={isClosing ? true : undefined}
+      data-state={isClosing ? 'closing' : 'open'}
+      className={`modal-panel absolute right-0 top-12 z-[1000] w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border ${styles.panel} ${
+        isClosing ? 'modal-panel-exit pointer-events-none' : 'modal-panel-enter'
+      }`}
+    >
+      <h2 className={`border-b px-4 py-3 text-sm font-semibold ${styles.divider}`}>
+        Notifications
+      </h2>
+      {error && (
+        <p role="alert" className={`px-4 py-3 text-sm ${styles.error}`}>
+          {error}
+        </p>
+      )}
+      {notifications.length === 0 ? (
+        <p className={`px-4 py-6 text-center text-sm ${styles.muted}`}>
+          You have no notifications.
+        </p>
+      ) : (
+        <ul className="trips-panel-scroll max-h-96 overflow-y-auto">
+          {notifications.map((notification) => (
+            <li key={notification.id}>
+              <button
+                type="button"
+                disabled={pendingId !== null}
+                onClick={() => onNotificationClick(notification)}
+                className={`w-full border-b px-4 py-3 text-left text-sm transition disabled:opacity-60 ${styles.divider} ${styles.itemHover} ${
+                  notification.readAt ? styles.read : styles.unread
+                }`}
+              >
+                <span className="block">{notification.message}</span>
+                <time
+                  dateTime={notification.createdAt}
+                  className={`mt-1 block text-xs font-normal ${styles.muted}`}
+                >
+                  {new Date(notification.createdAt).toLocaleString()}
+                </time>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {hasMore && (
+        <button
+          type="button"
+          disabled={isLoadingOlder}
+          onClick={onLoadOlder}
+          className={`w-full px-4 py-3 text-sm font-semibold transition disabled:opacity-60 ${styles.loadOlder}`}
+        >
+          {isLoadingOlder ? 'Loading…' : 'Load older notifications'}
+        </button>
+      )}
+    </section>
+  )
+}
+
 export function NotificationBell({ variant = 'light' }: NotificationBellProps) {
   const router = useRouter()
   const [notifications, setNotifications] = useState<TripNotification[]>([])
@@ -45,9 +135,22 @@ export function NotificationBell({ variant = 'light' }: NotificationBellProps) {
   const [hasMore, setHasMore] = useState(false)
   const [nextOffset, setNextOffset] = useState(0)
   const [isLoadingOlder, setIsLoadingOlder] = useState(false)
-  const [isOpen, setIsOpen] = useState(false)
+  const [panelPhase, setPanelPhase] = useState<PanelPhase>('closed')
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  const isOpen = panelPhase === 'open'
+
+  useEffect(() => {
+    if (panelPhase !== 'closing') return
+
+    const timeoutId = window.setTimeout(() => setPanelPhase('closed'), MODAL_ANIMATION_MS)
+    return () => window.clearTimeout(timeoutId)
+  }, [panelPhase])
+
+  const togglePanel = () => {
+    setPanelPhase((phase) => (phase === 'open' ? 'closing' : 'open'))
+  }
 
   useEffect(() => {
     let active = true
@@ -131,7 +234,7 @@ export function NotificationBell({ variant = 'light' }: NotificationBellProps) {
         )
       }
 
-      setIsOpen(false)
+      setPanelPhase('closing')
       router.push(
         notification.kind === 'pin_proposed'
           ? `/trips/${notification.tripId}/map`
@@ -153,7 +256,7 @@ export function NotificationBell({ variant = 'light' }: NotificationBellProps) {
         type="button"
         aria-label={`Notifications, ${unreadCount} unread`}
         aria-expanded={isOpen}
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={togglePanel}
         className={`relative flex h-10 w-10 items-center justify-center rounded-xl border backdrop-blur-md transition-colors ${styles.button}`}
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
@@ -167,59 +270,17 @@ export function NotificationBell({ variant = 'light' }: NotificationBellProps) {
         )}
       </button>
 
-      {isOpen && (
-        <section
-          aria-label="Notifications"
-          className={`absolute right-0 top-12 z-[1000] w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border ${styles.panel}`}
-        >
-          <h2 className={`border-b px-4 py-3 text-sm font-semibold ${styles.divider}`}>
-            Notifications
-          </h2>
-          {error && (
-            <p role="alert" className={`px-4 py-3 text-sm ${styles.error}`}>
-              {error}
-            </p>
-          )}
-          {notifications.length === 0 ? (
-            <p className={`px-4 py-6 text-center text-sm ${styles.muted}`}>
-              You have no notifications.
-            </p>
-          ) : (
-            <ul className="trips-panel-scroll max-h-96 overflow-y-auto">
-              {notifications.map((notification) => (
-                <li key={notification.id}>
-                  <button
-                    type="button"
-                    disabled={pendingId !== null}
-                    onClick={() => void handleNotificationClick(notification)}
-                    className={`w-full border-b px-4 py-3 text-left text-sm transition disabled:opacity-60 ${styles.divider} ${styles.itemHover} ${
-                      notification.readAt ? styles.read : styles.unread
-                    }`}
-                  >
-                    <span className="block">{notification.message}</span>
-                    <time
-                      dateTime={notification.createdAt}
-                      className={`mt-1 block text-xs font-normal ${styles.muted}`}
-                    >
-                      {new Date(notification.createdAt).toLocaleString()}
-                    </time>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {hasMore && (
-            <button
-              type="button"
-              disabled={isLoadingOlder}
-              onClick={() => void loadOlderNotifications()}
-              className={`w-full px-4 py-3 text-sm font-semibold transition disabled:opacity-60 ${styles.loadOlder}`}
-            >
-              {isLoadingOlder ? 'Loading…' : 'Load older notifications'}
-            </button>
-          )}
-        </section>
-      )}
+      <NotificationPanel
+        phase={panelPhase}
+        styles={styles}
+        notifications={notifications}
+        error={error}
+        hasMore={hasMore}
+        isLoadingOlder={isLoadingOlder}
+        pendingId={pendingId}
+        onNotificationClick={(notification) => void handleNotificationClick(notification)}
+        onLoadOlder={() => void loadOlderNotifications()}
+      />
     </div>
   )
 }
