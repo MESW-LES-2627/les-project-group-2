@@ -319,7 +319,7 @@ export function TripsCard({
       </div>
 
       {/* Dynamic-height scrollable list of expandable trip rectangles */}
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-2 pb-2">
+      <div className="trips-panel-scroll min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain px-2 pb-2">
         {trips.length === 0 ? (
           <div
             data-testid="no-trips-message"
